@@ -228,50 +228,62 @@
     `;
 
     const shadow = host.attachShadow({ mode: 'closed' });
-    const wrap = document.createElement('div');
-    wrap.innerHTML = `
-      <style>
-        .menu {
-          background: #0f1217; color: #f3f5f8; border: 1px solid #262e3a;
-          border-radius: 10px; overflow: hidden;
-          font-family: system-ui, -apple-system, sans-serif;
-          box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
-        }
-        .header {
-          display: flex; align-items: center; justify-content: space-between;
-          padding: 8px 12px; font-size: 11px; font-weight: 600;
-          letter-spacing: 0.03em; text-transform: uppercase;
-          color: #9aa4b2; background: #13171e; border-bottom: 1px solid #1f2631;
-        }
-        .header-left { display: flex; align-items: center; gap: 6px; }
-        .dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; }
-        .close { background: none; border: none; color: #7c8796; cursor: pointer; font-size: 15px; padding: 0 2px; }
-        .list { max-height: 180px; overflow-y: auto; }
-        .item {
-          width: 100%; text-align: left; background: transparent; border: none;
-          border-bottom: 1px solid #1a202a; padding: 9px 12px; color: #f3f5f8;
-          cursor: pointer; display: flex; flex-direction: column; gap: 2px;
-        }
-        .item:last-child { border-bottom: none; }
-        .item:hover { background: #171d26; }
-        .title { font-size: 12.5px; font-weight: 600; }
-        .sub { font-size: 11.5px; color: #9aa4b2; }
-      </style>
-      <div class="menu">
-        <div class="header">
-          <span class="header-left"><span class="dot"></span>${mode === 'card' ? 'Aegis Cards' : 'Aegis Vault'}</span>
-          <button class="close" type="button" aria-label="Close">&times;</button>
-        </div>
-        <div class="list"></div>
-      </div>
+    const style = document.createElement('style');
+    style.textContent = `
+      .menu {
+        background: #0f1217; color: #f3f5f8; border: 1px solid #262e3a;
+        border-radius: 10px; overflow: hidden;
+        font-family: system-ui, -apple-system, sans-serif;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      }
+      .header {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 8px 12px; font-size: 11px; font-weight: 600;
+        letter-spacing: 0.03em; text-transform: uppercase;
+        color: #9aa4b2; background: #13171e; border-bottom: 1px solid #1f2631;
+      }
+      .header-left { display: flex; align-items: center; gap: 6px; }
+      .dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; }
+      .close { background: none; border: none; color: #7c8796; cursor: pointer; font-size: 15px; padding: 0 2px; }
+      .list { max-height: 180px; overflow-y: auto; }
+      .item {
+        width: 100%; text-align: left; background: transparent; border: none;
+        border-bottom: 1px solid #1a202a; padding: 9px 12px; color: #f3f5f8;
+        cursor: pointer; display: flex; flex-direction: column; gap: 2px;
+      }
+      .item:last-child { border-bottom: none; }
+      .item:hover { background: #171d26; }
+      .title { font-size: 12.5px; font-weight: 600; }
+      .sub { font-size: 11.5px; color: #9aa4b2; }
     `;
 
-    wrap.querySelector('.close').addEventListener('click', (e) => {
+    const menu = document.createElement('div');
+    menu.className = 'menu';
+
+    const header = document.createElement('div');
+    header.className = 'header';
+    const headerLeft = document.createElement('span');
+    headerLeft.className = 'header-left';
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    headerLeft.appendChild(dot);
+    headerLeft.append(mode === 'card' ? 'Aegis Cards' : 'Aegis Vault');
+
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'close';
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Close');
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       hideAutofillMenu();
     });
 
-    const list = wrap.querySelector('.list');
+    header.appendChild(headerLeft);
+    header.appendChild(closeBtn);
+
+    const list = document.createElement('div');
+    list.className = 'list';
     for (const item of items) {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -303,7 +315,10 @@
       list.appendChild(btn);
     }
 
-    shadow.appendChild(wrap);
+    menu.appendChild(header);
+    menu.appendChild(list);
+    shadow.appendChild(style);
+    shadow.appendChild(menu);
     document.documentElement.appendChild(host);
   }
 
@@ -316,51 +331,80 @@
     host.style.cssText = 'position:fixed;top:16px;right:16px;z-index:2147483647;';
     const shadow = host.attachShadow({ mode: 'closed' });
 
-    const wrapper = document.createElement('div');
-    wrapper.innerHTML = `
-      <style>
-        .card {
-          width: 325px; background: #0f1217; color: #f3f5f8;
-          border: 1px solid #262e3a; border-radius: 12px; padding: 14px 16px;
-          font-family: system-ui, -apple-system, sans-serif;
-          box-shadow: 0 12px 32px rgba(0,0,0,0.45);
-        }
-        .head { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
-        .brand { font-size:13px; font-weight:600; display:flex; align-items:center; gap:6px; }
-        .dot { width:8px; height:8px; border-radius:50%; background:#10b981; }
-        .close { background:none; border:none; color:#9aa4b2; cursor:pointer; font-size:16px; padding:0 4px; }
-        .desc { font-size:12.5px; color:#9aa4b2; margin:0 0 12px 0; line-height:1.45; }
-        .desc strong { color:#f3f5f8; }
-        .sub-row { display:flex; gap:6px; margin-bottom:10px; }
-        .sub-row input {
-          flex:1; padding:6px 8px; border-radius:7px; border:1px solid #262e3a;
-          background:#13171e; color:#f3f5f8; font-size:12px;
-        }
-        .actions { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
-        button.btn {
-          padding:7px 11px; border-radius:8px; font-size:12px; font-weight:500;
-          cursor:pointer; border:1px solid #2a3340; background:#171c24; color:#f3f5f8;
-        }
-        button.btn.primary { background:#10b981; border-color:#10b981; color:#07120e; font-weight:600; }
-      </style>
-      <div class="card">
-        <div class="head">
-          <span class="brand"><span class="dot"></span>Aegis Vault</span>
-          <button class="close" type="button" aria-label="Close">&times;</button>
-        </div>
-        <p class="desc"></p>
-        <div class="extra"></div>
-        <div class="actions">
-          <button class="btn dismiss" type="button">Not now</button>
-          <button class="btn primary save" type="button">Save</button>
-        </div>
-      </div>
+    const style = document.createElement('style');
+    style.textContent = `
+      .card {
+        width: 325px; background: #0f1217; color: #f3f5f8;
+        border: 1px solid #262e3a; border-radius: 12px; padding: 14px 16px;
+        font-family: system-ui, -apple-system, sans-serif;
+        box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+      }
+      .head { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+      .brand { font-size:13px; font-weight:600; display:flex; align-items:center; gap:6px; }
+      .dot { width:8px; height:8px; border-radius:50%; background:#10b981; }
+      .close { background:none; border:none; color:#9aa4b2; cursor:pointer; font-size:16px; padding:0 4px; }
+      .desc { font-size:12.5px; color:#9aa4b2; margin:0 0 12px 0; line-height:1.45; }
+      .desc strong { color:#f3f5f8; }
+      .sub-row { display:flex; gap:6px; margin-bottom:10px; }
+      .sub-row input {
+        flex:1; padding:6px 8px; border-radius:7px; border:1px solid #262e3a;
+        background:#13171e; color:#f3f5f8; font-size:12px;
+      }
+      .actions { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
+      button.btn {
+        padding:7px 11px; border-radius:8px; font-size:12px; font-weight:500;
+        cursor:pointer; border:1px solid #2a3340; background:#171c24; color:#f3f5f8;
+      }
+      button.btn.primary { background:#10b981; border-color:#10b981; color:#07120e; font-weight:600; }
     `;
 
-    const descEl = wrapper.querySelector('.desc');
-    const extraEl = wrapper.querySelector('.extra');
-    const actionsEl = wrapper.querySelector('.actions');
-    const saveBtn = wrapper.querySelector('.save');
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    const head = document.createElement('div');
+    head.className = 'head';
+    const brand = document.createElement('span');
+    brand.className = 'brand';
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    brand.appendChild(dot);
+    brand.append('Aegis Vault');
+
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'close';
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Close');
+    closeBtn.textContent = '×';
+
+    head.appendChild(brand);
+    head.appendChild(closeBtn);
+
+    const descEl = document.createElement('p');
+    descEl.className = 'desc';
+
+    const extraEl = document.createElement('div');
+    extraEl.className = 'extra';
+
+    const actionsEl = document.createElement('div');
+    actionsEl.className = 'actions';
+
+    const dismissBtn = document.createElement('button');
+    dismissBtn.className = 'btn dismiss';
+    dismissBtn.type = 'button';
+    dismissBtn.textContent = 'Not now';
+
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'btn primary save';
+    saveBtn.type = 'button';
+    saveBtn.textContent = 'Save';
+
+    actionsEl.appendChild(dismissBtn);
+    actionsEl.appendChild(saveBtn);
+
+    card.appendChild(head);
+    card.appendChild(descEl);
+    card.appendChild(extraEl);
+    card.appendChild(actionsEl);
 
     const remove = () => host.remove();
     const dismiss = async () => {
@@ -372,8 +416,8 @@
       }
     };
 
-    wrapper.querySelector('.close').addEventListener('click', dismiss);
-    wrapper.querySelector('.dismiss').addEventListener('click', dismiss);
+    closeBtn.addEventListener('click', dismiss);
+    dismissBtn.addEventListener('click', dismiss);
 
     if (kind === 'password') {
       const siteStrong = document.createElement('strong');
@@ -469,7 +513,8 @@
       }
     }
 
-    shadow.appendChild(wrapper);
+    shadow.appendChild(style);
+    shadow.appendChild(card);
     document.documentElement.appendChild(host);
   }
 
