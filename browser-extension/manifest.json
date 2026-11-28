@@ -26,7 +26,10 @@
     "http://127.0.0.1:41937/*"
   ],
   "background": {
-    "service_worker": "service-worker.js"
+    "service_worker": "service-worker.js",
+    "scripts": [
+      "service-worker.js"
+    ]
   },
   "content_scripts": [
     {
