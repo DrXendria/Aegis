@@ -196,9 +196,18 @@ import { getPkgInstallCopy } from './pkg-install.data';
             <p>{{ extCopy().desc }}</p>
             <span class="ext-browsers">{{ extCopy().browsers }}</span>
           </div>
-          <span class="btn ext-btn" style="cursor: default; opacity: 0.85;">
-            {{ extCopy().storeNote }}
-          </span>
+          <div class="ext-actions">
+            <a
+              href="https://addons.mozilla.org/addon/aegis-vault/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-primary ext-btn"
+              (click)="onExtensionInstall('firefox-amo')"
+            >
+              {{ extCopy().firefoxCta }}
+            </a>
+            <span class="ext-store-note">{{ extCopy().storeNote }}</span>
+          </div>
         </div>
 
         <details class="install-notes card">
@@ -620,6 +629,10 @@ export class HomeComponent implements OnInit {
 
   onDownload(asset: ReleaseAsset): void {
     this.analytics.trackDownload(asset.platform, asset.format, asset.filename);
+  }
+
+  onExtensionInstall(store: string): void {
+    this.analytics.trackDownload('browser-extension', store, 'aegis-vault-extension');
   }
 
   readonly primaryAsset = computed(() =>

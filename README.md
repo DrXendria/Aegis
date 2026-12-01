@@ -21,6 +21,7 @@
   <p>
     <a href="https://github.com/DrXendria/Aegis/releases/latest"><img src="https://img.shields.io/github/v/release/DrXendria/Aegis?style=flat-square&color=10b981&label=release" alt="Latest Release" /></a>
     <a href="https://github.com/DrXendria/Aegis/releases"><img src="https://img.shields.io/github/downloads/DrXendria/Aegis/total?style=flat-square&color=3b82f6&label=downloads" alt="Total Downloads" /></a>
+    <a href="https://addons.mozilla.org/addon/aegis-vault/"><img src="https://img.shields.io/amo/v/aegis-vault?style=flat-square&color=ff7139&label=firefox%20add-on" alt="Firefox Add-on" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/DrXendria/Aegis?style=flat-square&color=475569&label=license" alt="GPL-3.0 License" /></a>
     <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-1e293b?style=flat-square" alt="Platforms" />
   </p>
@@ -86,7 +87,8 @@ winget install DrXendria.Aegis
 | Linux (Universal) | Portable (`.AppImage`) | [Aegis_0.3.2_amd64.AppImage](https://github.com/DrXendria/Aegis/releases/download/v0.3.2/Aegis_0.3.2_amd64.AppImage) |
 | Linux (Debian / Ubuntu / Mint) | Debian Package (`.deb`) | [Aegis_0.3.2_amd64.deb](https://github.com/DrXendria/Aegis/releases/download/v0.3.2/Aegis_0.3.2_amd64.deb) |
 | Linux (Fedora / RHEL / openSUSE) | RPM Package (`.rpm`) | [Aegis-0.3.2-1.x86_64.rpm](https://github.com/DrXendria/Aegis/releases/download/v0.3.2/Aegis-0.3.2-1.x86_64.rpm) |
-| Browser Extension (Opera GX / Chrome / Brave / Edge / Firefox) | Manifest V3 (`.zip`) | [Aegis_v0.3.2_browser-extension.zip](https://github.com/DrXendria/Aegis/releases/download/v0.3.2/Aegis_v0.3.2_browser-extension.zip) |
+| Browser Extension (Firefox) | Mozilla Add-ons (Official Store) | [Add to Firefox](https://addons.mozilla.org/addon/aegis-vault/) |
+| Browser Extension (Opera GX / Chrome / Brave / Edge) | Manifest V3 (`.zip`) | [Aegis_v0.3.2_browser-extension.zip](https://github.com/DrXendria/Aegis/releases/download/v0.3.2/Aegis_v0.3.2_browser-extension.zip) |
 
 > [!NOTE]
 > **Unsigned binary notice:** On macOS, right-click `Aegis.app` → **Open** (or run `xattr -cr /Applications/Aegis.app`). On Windows, click **More info → Run anyway** if SmartScreen prompts on first launch.

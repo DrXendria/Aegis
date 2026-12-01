@@ -21,6 +21,7 @@
   <p>
     <a href="https://github.com/DrXendria/Aegis/releases/latest"><img src="https://img.shields.io/github/v/release/DrXendria/Aegis?style=flat-square&color=10b981&label=s%C3%BCr%C3%BCm" alt="Son Sürüm" /></a>
     <a href="https://github.com/DrXendria/Aegis/releases"><img src="https://img.shields.io/github/downloads/DrXendria/Aegis/total?style=flat-square&color=3b82f6&label=indirme" alt="Toplam İndirme" /></a>
+    <a href="https://addons.mozilla.org/addon/aegis-vault/"><img src="https://img.shields.io/amo/v/aegis-vault?style=flat-square&color=ff7139&label=firefox%20eklentisi" alt="Firefox Eklentisi" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/DrXendria/Aegis?style=flat-square&color=475569&label=lisans" alt="GPL-3.0 Lisansı" /></a>
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-1e293b?style=flat-square" alt="Platformlar" />
   </p>
@@ -86,7 +87,8 @@ winget install DrXendria.Aegis
 | Linux (Evrensel) | Taşınabilir (`.AppImage`) | [Aegis_0.3.2_amd64.AppImage](https://github.com/DrXendria/Aegis/releases/download/v0.3.2/Aegis_0.3.2_amd64.AppImage) |
 | Linux (Debian / Ubuntu / Mint) | Debian Paketi (`.deb`) | [Aegis_0.3.2_amd64.deb](https://github.com/DrXendria/Aegis/releases/download/v0.3.2/Aegis_0.3.2_amd64.deb) |
 | Linux (Fedora / RHEL / openSUSE) | RPM Paketi (`.rpm`) | [Aegis-0.3.2-1.x86_64.rpm](https://github.com/DrXendria/Aegis/releases/download/v0.3.2/Aegis-0.3.2-1.x86_64.rpm) |
-| Tarayıcı Eklentisi (Opera GX / Chrome / Brave / Edge / Firefox) | Manifest V3 (`.zip`) | [Aegis_v0.3.2_browser-extension.zip](https://github.com/DrXendria/Aegis/releases/download/v0.3.2/Aegis_v0.3.2_browser-extension.zip) |
+| Tarayıcı Eklentisi (Firefox) | Mozilla Add-ons (Resmi Mağaza) | [Firefox için İndir](https://addons.mozilla.org/addon/aegis-vault/) |
+| Tarayıcı Eklentisi (Opera GX / Chrome / Brave / Edge) | Manifest V3 (`.zip`) | [Aegis_v0.3.2_browser-extension.zip](https://github.com/DrXendria/Aegis/releases/download/v0.3.2/Aegis_v0.3.2_browser-extension.zip) |
 
 > [!NOTE]
 > **İlk kurulum notu:** macOS'te `Aegis.app` üzerine sağ tıklayıp **Aç** deyin (veya `xattr -cr /Applications/Aegis.app` çalıştırın). Windows'ta SmartScreen uyarısı çıkarsa **Ek bilgi → Yine de çalıştır** seçeneğine tıklayın.
