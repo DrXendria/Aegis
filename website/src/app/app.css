@@ -64,27 +64,11 @@
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--preview-shadow);
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: none;
 }
 
-@supports not (scrollbar-color: auto) {
-  .lang-select::picker(select) {
-    scrollbar-width: auto;
-  }
-
-  .lang-select::picker(select)::-webkit-scrollbar {
-    width: 8px;
-  }
-
-  .lang-select::picker(select)::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border-radius: 999px;
-  }
-
-  .lang-select::picker(select)::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-  }
+.lang-select::picker(select)::-webkit-scrollbar {
+  display: none;
 }
 
 .lang-select option {
@@ -100,12 +84,14 @@
 .lang-select option:hover,
 .lang-select option:focus-visible {
   background: var(--surface-hover);
+  outline: none;
 }
 
 .lang-select option:checked {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 500;
+  outline: none;
 }
 
 .lang-select option::checkmark {

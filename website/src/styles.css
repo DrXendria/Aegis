@@ -21,8 +21,8 @@
   --accent-border: rgba(52, 211, 153, 0.28);
   --warning: #eab308;
   --danger: #f87171;
-  --scrollbar-thumb: #5c6678;
-  --scrollbar-track: #101318;
+  --scrollbar-thumb: #4b5563;
+  --scrollbar-track: transparent;
   --radius-lg: 16px;
   --radius-md: 11px;
   --radius-sm: 8px;
@@ -50,8 +50,8 @@
   --accent: #059669;
   --accent-soft: rgba(5, 150, 105, 0.1);
   --accent-border: rgba(5, 150, 105, 0.3);
-  --scrollbar-thumb: #6b7280;
-  --scrollbar-track: #eff1f5;
+  --scrollbar-thumb: #9ca3af;
+  --scrollbar-track: transparent;
 }
 
 *,
