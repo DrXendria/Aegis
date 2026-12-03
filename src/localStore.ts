@@ -2,8 +2,12 @@ import {
   decryptData,
   deriveKeyFromMasterPassword,
   encryptData,
+  generateRecoveryKey,
   hashPassword,
+  normalizeRecoveryKey,
+  unwrapVaultKeyWithRecoveryKey,
   verifyPassword,
+  wrapVaultKeyWithRecoveryKey,
 } from './crypto';
 import type { CustomCategory } from './categories';
 
@@ -12,6 +16,8 @@ export interface LocalAccount {
   email: string;
   passwordHash: string;
   passwordSalt: string;
+  recoveryHash?: string;
+  recoverySalt?: string;
   userName?: string;
   language?: string;
   createdAt: number;
@@ -24,11 +30,19 @@ export interface EncryptedEntryDoc {
   updatedAt: number;
 }
 
+export interface VaultRecoveryBlock {
+  ciphertext: string;
+  iv: string;
+  salt: string;
+  createdAt: number;
+}
+
 export interface LocalVaultFile {
   appName: 'Aegis Vault';
   format: 'aegis-local-v2';
   accountId: string;
   keyCheck?: { ciphertext: string; iv: string };
+  recovery?: VaultRecoveryBlock;
   userName: string;
   baseCurrency: string;
   language?: string;
@@ -223,8 +237,9 @@ export async function writeVaultFile(
 
 export async function verifyOrInitMasterKey(
   account: LocalAccount,
-  cryptoKey: CryptoKey
-): Promise<boolean> {
+  cryptoKey: CryptoKey,
+  masterPasswordForInit?: string
+): Promise<{ valid: boolean; recoveryKey?: string }> {
   const existing = await readVaultFile(account.id);
   if (existing && existing.keyCheck) {
     try {
@@ -233,21 +248,65 @@ export async function verifyOrInitMasterKey(
         existing.keyCheck.iv,
         cryptoKey
       );
-      return check === KEY_CHECK_SENTINEL;
+      if (check !== KEY_CHECK_SENTINEL) {
+        return { valid: false };
+      }
+      // Seamlessly upgrade older vaults that don't have a Recovery Key yet
+      if (!existing.recovery && masterPasswordForInit) {
+        const recoveryKey = generateRecoveryKey();
+        const salt = deriveSaltForAccountId(account.id);
+        const extractableKey = await deriveKeyFromMasterPassword(masterPasswordForInit, salt, true);
+        const wrapped = await wrapVaultKeyWithRecoveryKey(extractableKey, recoveryKey);
+        const recovery: VaultRecoveryBlock = { ...wrapped, createdAt: Date.now() };
+
+        const recAuth = await hashPassword(normalizeRecoveryKey(recoveryKey));
+        const accounts = await readAccounts();
+        await writeAccounts(
+          accounts.map((a) =>
+            a.id === account.id
+              ? { ...a, recoveryHash: recAuth.hash, recoverySalt: recAuth.salt }
+              : a
+          )
+        );
+        await writeVaultFile(account.id, { ...existing, recovery });
+        return { valid: true, recoveryKey };
+      }
+      return { valid: true };
     } catch {
-      return false;
+      return { valid: false };
     }
   }
 
-  // First unlock for this local account (or upgrading an account without keyCheck)
+  // First unlock for this local account: initialize vault + 120-bit Recovery Key
   const keyCheck = await encryptData(KEY_CHECK_SENTINEL, cryptoKey);
+  let recoveryKey: string | undefined;
+  let recovery: VaultRecoveryBlock | undefined = existing?.recovery;
+
+  if (!recovery && masterPasswordForInit) {
+    recoveryKey = generateRecoveryKey();
+    const salt = deriveSaltForAccountId(account.id);
+    const extractableKey = await deriveKeyFromMasterPassword(masterPasswordForInit, salt, true);
+    const wrapped = await wrapVaultKeyWithRecoveryKey(extractableKey, recoveryKey);
+    recovery = { ...wrapped, createdAt: Date.now() };
+
+    const recAuth = await hashPassword(normalizeRecoveryKey(recoveryKey));
+    const accounts = await readAccounts();
+    const updatedAccounts = accounts.map((a) =>
+      a.id === account.id
+        ? { ...a, recoveryHash: recAuth.hash, recoverySalt: recAuth.salt }
+        : a
+    );
+    await writeAccounts(updatedAccounts);
+  }
+
   const initialVault: LocalVaultFile = existing
-    ? { ...existing, keyCheck }
+    ? { ...existing, keyCheck, recovery }
     : {
         appName: 'Aegis Vault',
         format: 'aegis-local-v2',
         accountId: account.id,
         keyCheck,
+        recovery,
         userName: account.userName || account.email.split('@')[0],
         baseCurrency: 'TRY',
         language: account.language,
@@ -257,7 +316,113 @@ export async function verifyOrInitMasterKey(
       };
 
   await writeVaultFile(account.id, initialVault);
-  return true;
+  return { valid: true, recoveryKey };
+}
+
+export async function recoverMasterPasswordWithRecoveryKey(
+  accountId: string,
+  recoveryKeyInput: string,
+  newMasterPassword: string
+): Promise<{ newKey: CryptoKey; updatedVault: LocalVaultFile }> {
+  if (newMasterPassword.length < 6) {
+    throw new Error('Yeni Ana Şifre en az 6 karakter olmalıdır.');
+  }
+
+  const vault = await readVaultFile(accountId);
+  if (!vault || !vault.recovery) {
+    throw new Error('NO_RECOVERY_KEY');
+  }
+
+  let oldKey: CryptoKey;
+  try {
+    oldKey = await unwrapVaultKeyWithRecoveryKey(vault.recovery, recoveryKeyInput);
+    if (vault.keyCheck) {
+      const check = await decryptData(vault.keyCheck.ciphertext, vault.keyCheck.iv, oldKey);
+      if (check !== KEY_CHECK_SENTINEL) {
+        throw new Error('INVALID_RECOVERY_KEY');
+      }
+    }
+  } catch {
+    throw new Error('INVALID_RECOVERY_KEY');
+  }
+
+  const salt = deriveSaltForAccountId(accountId);
+  const newKey = await deriveKeyFromMasterPassword(newMasterPassword, salt, false);
+  const newKeyExtractable = await deriveKeyFromMasterPassword(newMasterPassword, salt, true);
+  const reencryptedEntries: Record<string, EncryptedEntryDoc> = {};
+
+  for (const [entryId, doc] of Object.entries(vault.entries || {})) {
+    const outerJson = await decryptData(doc.ciphertext, doc.iv, oldKey);
+    const parsed = JSON.parse(outerJson);
+
+    if (parsed.encryptedPassword?.ciphertext && parsed.encryptedPassword?.iv) {
+      const plainSecret = await decryptData(
+        parsed.encryptedPassword.ciphertext,
+        parsed.encryptedPassword.iv,
+        oldKey
+      );
+      parsed.encryptedPassword = await encryptData(plainSecret, newKey);
+    }
+
+    const newOuter = await encryptData(JSON.stringify(parsed), newKey);
+    reencryptedEntries[entryId] = {
+      v: 2,
+      ciphertext: newOuter.ciphertext,
+      iv: newOuter.iv,
+      updatedAt: Date.now(),
+    };
+  }
+
+  const newKeyCheck = await encryptData(KEY_CHECK_SENTINEL, newKey);
+  const newWrapped = await wrapVaultKeyWithRecoveryKey(newKeyExtractable, recoveryKeyInput);
+
+  const updatedVault: LocalVaultFile = {
+    ...vault,
+    keyCheck: newKeyCheck,
+    recovery: { ...newWrapped, createdAt: Date.now() },
+    entries: reencryptedEntries,
+    updatedAt: Date.now(),
+  };
+
+  await writeVaultFile(accountId, updatedVault);
+  return { newKey, updatedVault };
+}
+
+export async function resetLocalAccountPasswordWithRecoveryKey(
+  emailInput: string,
+  recoveryKeyInput: string,
+  newAccountPassword: string
+): Promise<LocalAccount> {
+  const email = emailInput.trim().toLowerCase();
+  if (newAccountPassword.length < 6) {
+    throw new Error('Yeni hesap şifresi en az 6 karakter olmalıdır.');
+  }
+
+  const accounts = await readAccounts();
+  const current = accounts.find((a) => a.email === email);
+  if (!current || !current.recoveryHash || !current.recoverySalt) {
+    throw new Error('NO_RECOVERY_KEY');
+  }
+
+  const valid = await verifyPassword(
+    normalizeRecoveryKey(recoveryKeyInput),
+    current.recoveryHash,
+    current.recoverySalt
+  );
+  if (!valid) {
+    throw new Error('INVALID_RECOVERY_KEY');
+  }
+
+  const { hash, salt } = await hashPassword(newAccountPassword);
+  const updatedAccount: LocalAccount = {
+    ...current,
+    passwordHash: hash,
+    passwordSalt: salt,
+  };
+
+  await writeAccounts(accounts.map((a) => (a.id === current.id ? updatedAccount : a)));
+  localStorage.setItem(SESSION_KEY, updatedAccount.id);
+  return updatedAccount;
 }
 
 function deriveSaltForAccountId(accountId: string): Uint8Array {
@@ -319,13 +484,51 @@ export async function changeLocalAccountPassword(
   await writeAccounts(updated);
 }
 
+export async function regenerateRecoveryKeyForVault(
+  accountId: string,
+  currentVaultPassword: string
+): Promise<string> {
+  const vault = await readVaultFile(accountId);
+  if (!vault) throw new Error('Kasa dosyası bulunamadı.');
+
+  const salt = deriveSaltForAccountId(accountId);
+  const currentKey = await deriveKeyFromMasterPassword(currentVaultPassword, salt, true);
+
+  if (vault.keyCheck) {
+    try {
+      const check = await decryptData(vault.keyCheck.ciphertext, vault.keyCheck.iv, currentKey);
+      if (check !== KEY_CHECK_SENTINEL) {
+        throw new Error('INVALID_VAULT_PASSWORD');
+      }
+    } catch {
+      throw new Error('Mevcut Kasa Şifresi yanlış.');
+    }
+  }
+
+  const recoveryKey = generateRecoveryKey();
+  const wrapped = await wrapVaultKeyWithRecoveryKey(currentKey, recoveryKey);
+  const recovery: VaultRecoveryBlock = { ...wrapped, createdAt: Date.now() };
+
+  const recAuth = await hashPassword(normalizeRecoveryKey(recoveryKey));
+  const accounts = await readAccounts();
+  await writeAccounts(
+    accounts.map((a) =>
+      a.id === accountId
+        ? { ...a, recoveryHash: recAuth.hash, recoverySalt: recAuth.salt }
+        : a
+    )
+  );
+  await writeVaultFile(accountId, { ...vault, recovery });
+  return recoveryKey;
+}
+
 export async function changeLocalMasterPassword(
   accountId: string,
   currentMasterPassword: string,
   newMasterPassword: string
-): Promise<{ newKey: CryptoKey; updatedVault: LocalVaultFile }> {
+): Promise<{ newKey: CryptoKey; updatedVault: LocalVaultFile; newRecoveryKey: string }> {
   if (newMasterPassword.length < 6) {
-    throw new Error('Yeni Ana Şifre en az 6 karakter olmalıdır.');
+    throw new Error('Yeni Kasa Şifresi en az 6 karakter olmalıdır.');
   }
 
   const vault = await readVaultFile(accountId);
@@ -341,11 +544,12 @@ export async function changeLocalMasterPassword(
         throw new Error('INVALID_MASTER');
       }
     } catch {
-      throw new Error('Mevcut Ana Şifre yanlış.');
+      throw new Error('Mevcut Kasa Şifresi yanlış.');
     }
   }
 
-  const newKey = await deriveKeyFromMasterPassword(newMasterPassword, salt);
+  const newKey = await deriveKeyFromMasterPassword(newMasterPassword, salt, false);
+  const newKeyExtractable = await deriveKeyFromMasterPassword(newMasterPassword, salt, true);
   const reencryptedEntries: Record<string, EncryptedEntryDoc> = {};
 
   for (const [entryId, doc] of Object.entries(vault.entries || {})) {
@@ -371,15 +575,28 @@ export async function changeLocalMasterPassword(
   }
 
   const newKeyCheck = await encryptData(KEY_CHECK_SENTINEL, newKey);
+  const newRecoveryKey = generateRecoveryKey();
+  const newWrapped = await wrapVaultKeyWithRecoveryKey(newKeyExtractable, newRecoveryKey);
+  const recAuth = await hashPassword(normalizeRecoveryKey(newRecoveryKey));
+  const accounts = await readAccounts();
+  await writeAccounts(
+    accounts.map((a) =>
+      a.id === accountId
+        ? { ...a, recoveryHash: recAuth.hash, recoverySalt: recAuth.salt }
+        : a
+    )
+  );
+
   const updatedVault: LocalVaultFile = {
     ...vault,
     keyCheck: newKeyCheck,
+    recovery: { ...newWrapped, createdAt: Date.now() },
     entries: reencryptedEntries,
     updatedAt: Date.now(),
   };
 
   await writeVaultFile(accountId, updatedVault);
-  return { newKey, updatedVault };
+  return { newKey, updatedVault, newRecoveryKey };
 }
 
 export async function deleteLocalAccount(

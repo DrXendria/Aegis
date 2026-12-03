@@ -8,7 +8,11 @@ export const generateIV = () => window.crypto.getRandomValues(new Uint8Array(12)
 export const generateSalt = () => window.crypto.getRandomValues(new Uint8Array(16));
 
 // Derive an AES-GCM key from the master password using PBKDF2
-export const deriveKeyFromMasterPassword = async (password: string, salt: Uint8Array): Promise<CryptoKey> => {
+export const deriveKeyFromMasterPassword = async (
+  password: string,
+  salt: Uint8Array,
+  extractable = false
+): Promise<CryptoKey> => {
   const enc = new TextEncoder();
   const keyMaterial = await window.crypto.subtle.importKey(
     "raw",
@@ -26,6 +30,58 @@ export const deriveKeyFromMasterPassword = async (password: string, salt: Uint8A
       hash: "SHA-256",
     },
     keyMaterial,
+    { name: "AES-GCM", length: 256 },
+    extractable,
+    ["encrypt", "decrypt"]
+  );
+};
+
+const RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+// Generate a 120-bit cryptographic Recovery Key formatted as AEGIS-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX
+export const generateRecoveryKey = (): string => {
+  const random = window.crypto.getRandomValues(new Uint8Array(24));
+  let chars = "";
+  for (let i = 0; i < 24; i++) {
+    chars += RECOVERY_ALPHABET[random[i] % RECOVERY_ALPHABET.length];
+  }
+  const groups = chars.match(/.{1,4}/g) || [chars];
+  return `AEGIS-${groups.join("-")}`;
+};
+
+export const normalizeRecoveryKey = (input: string): string => {
+  return input.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+};
+
+export const wrapVaultKeyWithRecoveryKey = async (
+  vaultKeyExtractable: CryptoKey,
+  recoveryKeyString: string,
+  saltBase64?: string
+): Promise<{ ciphertext: string; iv: string; salt: string }> => {
+  const salt = saltBase64 ? base64ToBytes(saltBase64) : generateSalt();
+  const normalized = normalizeRecoveryKey(recoveryKeyString);
+  const wrappingKey = await deriveKeyFromMasterPassword(normalized, salt, false);
+  const rawVaultKey = new Uint8Array(await window.crypto.subtle.exportKey("raw", vaultKeyExtractable));
+  const encrypted = await encryptData(bytesToBase64(rawVaultKey), wrappingKey);
+  return {
+    ciphertext: encrypted.ciphertext,
+    iv: encrypted.iv,
+    salt: bytesToBase64(salt),
+  };
+};
+
+export const unwrapVaultKeyWithRecoveryKey = async (
+  wrapped: { ciphertext: string; iv: string; salt: string },
+  recoveryKeyString: string
+): Promise<CryptoKey> => {
+  const salt = base64ToBytes(wrapped.salt);
+  const normalized = normalizeRecoveryKey(recoveryKeyString);
+  const wrappingKey = await deriveKeyFromMasterPassword(normalized, salt, false);
+  const rawBase64 = await decryptData(wrapped.ciphertext, wrapped.iv, wrappingKey);
+  const rawBytes = base64ToBytes(rawBase64);
+  return window.crypto.subtle.importKey(
+    "raw",
+    rawBytes as BufferSource,
     { name: "AES-GCM", length: 256 },
     false,
     ["encrypt", "decrypt"]

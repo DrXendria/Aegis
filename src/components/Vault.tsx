@@ -35,6 +35,7 @@ import {
   changeLocalAccountPassword,
   changeLocalMasterPassword,
   deleteLocalAccount,
+  regenerateRecoveryKeyForVault,
   getVaultStorageDir,
   readVaultFile,
   signOutLocalAccount,
@@ -148,6 +149,8 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   const [currAccPass, setCurrAccPass] = useState('');
   const [newAccPass, setNewAccPass] = useState('');
   const [currMasterPass, setCurrMasterPass] = useState('');
+  const [recoveryVaultPass, setRecoveryVaultPass] = useState('');
+  const [generatedRecoveryKey, setGeneratedRecoveryKey] = useState<string | null>(null);
   const [newMasterPass, setNewMasterPass] = useState('');
   const [confirmMasterPass, setConfirmMasterPass] = useState('');
   const [deleteAccPass, setDeleteAccPass] = useState('');
@@ -1647,12 +1650,12 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 e.preventDefault();
                 setAccountStatus(null);
                 if (newMasterPass !== confirmMasterPass) {
-                  setAccountStatus({ type: 'err', text: 'Yeni Ana Şifreler eşleşmiyor.' });
+                  setAccountStatus({ type: 'err', text: 'Yeni Kasa Şifreleri eşleşmiyor.' });
                   return;
                 }
                 setIsAccountBusy(true);
                 try {
-                  const { newKey, updatedVault } = await changeLocalMasterPassword(
+                  const { newKey, updatedVault, newRecoveryKey } = await changeLocalMasterPassword(
                     userId,
                     currMasterPass,
                     newMasterPass
@@ -1662,27 +1665,28 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   setCurrMasterPass('');
                   setNewMasterPass('');
                   setConfirmMasterPass('');
+                  setGeneratedRecoveryKey(newRecoveryKey);
                   setAccountStatus({
                     type: 'ok',
-                    text: 'Ana Kasa Şifresi (2. Katman) güncellendi ve tüm kayıtlar yeni anahtarla yeniden şifrelendi.',
+                    text: 'Kasa Şifresi güncellendi, tüm kayıtlar yeniden şifrelendi ve yeni Kurtarma Anahtarınız aşağıda oluşturuldu.',
                   });
                 } catch (err: any) {
-                  setAccountStatus({ type: 'err', text: err?.message || 'Ana Şifre değiştirilemedi.' });
+                  setAccountStatus({ type: 'err', text: err?.message || 'Kasa Şifresi değiştirilemedi.' });
                 } finally {
                   setIsAccountBusy(false);
                 }
               }}
             >
-              <strong style={{ fontSize: '14px' }}>Ana Kasa Şifresi Değiştir / Change Master Password (Layer 2)</strong>
+              <strong style={{ fontSize: '14px' }}>Kasa Şifresi Değiştir / Change Vault Password (Layer 2)</strong>
               <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)' }}>
-                Kasandaki tüm kayıtlar yeni Ana Şifre ile atomik olarak yeniden şifrelenir.
+                Kasandaki tüm kayıtlar yeni Kasa Şifresi ile atomik olarak yeniden şifrelenir.
               </p>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 <input
                   type="password"
                   className="neon-input"
                   style={{ flex: 1, minWidth: '150px' }}
-                  placeholder="Mevcut Ana Şifre"
+                  placeholder="Mevcut Kasa Şifresi"
                   value={currMasterPass}
                   onChange={(e) => setCurrMasterPass(e.target.value)}
                   required
@@ -1691,7 +1695,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   type="password"
                   className="neon-input"
                   style={{ flex: 1, minWidth: '150px' }}
-                  placeholder="Yeni Ana Şifre (min 6)"
+                  placeholder="Yeni Kasa Şifresi (min 6)"
                   value={newMasterPass}
                   onChange={(e) => setNewMasterPass(e.target.value)}
                   required
@@ -1701,7 +1705,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   type="password"
                   className="neon-input"
                   style={{ flex: 1, minWidth: '150px' }}
-                  placeholder="Yeni Ana Şifre (tekrar)"
+                  placeholder="Yeni Kasa Şifresi (tekrar)"
                   value={confirmMasterPass}
                   onChange={(e) => setConfirmMasterPass(e.target.value)}
                   required
@@ -1711,6 +1715,74 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   {t('save') || 'Kaydet'}
                 </button>
               </div>
+            </form>
+
+            {/* Generate / Regenerate Offline Recovery Key */}
+            <form
+              style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingBottom: '16px', borderBottom: '1px solid var(--border-subtle)' }}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setAccountStatus(null);
+                setIsAccountBusy(true);
+                try {
+                  const keyStr = await regenerateRecoveryKeyForVault(userId, recoveryVaultPass);
+                  setRecoveryVaultPass('');
+                  setGeneratedRecoveryKey(keyStr);
+                  setAccountStatus({
+                    type: 'ok',
+                    text: 'Yeni Kurtarma Anahtarı oluşturuldu. Güvenli bir yere kaydedin; önceki kurtarma anahtarı artık geçersizdir.',
+                  });
+                } catch (err: any) {
+                  setAccountStatus({ type: 'err', text: err?.message || 'Kurtarma anahtarı oluşturulamadı.' });
+                } finally {
+                  setIsAccountBusy(false);
+                }
+              }}
+            >
+              <strong style={{ fontSize: '14px' }}>Kurtarma Anahtarı Oluştur / Yenile (Recovery Key)</strong>
+              <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)' }}>
+                Profil veya Kasa Şifreni unutursan hesabını %100 çevrimdışı kurtarmanı sağlar.
+              </p>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <input
+                  type="password"
+                  className="neon-input"
+                  style={{ flex: 1, minWidth: '180px' }}
+                  placeholder="Mevcut Kasa Şifresi"
+                  value={recoveryVaultPass}
+                  onChange={(e) => setRecoveryVaultPass(e.target.value)}
+                  required
+                />
+                <button type="submit" disabled={isAccountBusy} className="neon-btn primary" style={{ padding: '10px 16px' }}>
+                  Oluştur / Yenile
+                </button>
+              </div>
+              {generatedRecoveryKey && (
+                <div style={{
+                  marginTop: '6px',
+                  padding: '12px',
+                  borderRadius: '10px',
+                  background: 'rgba(52, 211, 153, 0.08)',
+                  border: '1px solid rgba(52, 211, 153, 0.35)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  flexWrap: 'wrap',
+                }}>
+                  <code style={{ color: '#34d399', fontSize: '13px', fontWeight: 600, userSelect: 'all', wordBreak: 'break-all' }}>
+                    {generatedRecoveryKey}
+                  </code>
+                  <button
+                    type="button"
+                    className="neon-btn"
+                    style={{ padding: '6px 12px', fontSize: '12px' }}
+                    onClick={() => navigator.clipboard.writeText(generatedRecoveryKey)}
+                  >
+                    Kopyala
+                  </button>
+                </div>
+              )}
             </form>
 
             {/* Danger Zone: Delete Local Account & Vault */}
