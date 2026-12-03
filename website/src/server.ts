@@ -21,7 +21,7 @@ const angularApp = new AngularNodeAppEngine({
 });
 
 const GITHUB_REPO = 'DrXendria/Aegis';
-const FALLBACK_VERSION = '0.4.0';
+const FALLBACK_VERSION = '0.4.1';
 const CACHE_TTL_MS = 15 * 60 * 1000;
 
 interface ReleaseAsset {

@@ -77,16 +77,16 @@ scoop install aegis-vault
 winget install DrXendria.Aegis
 ```
 
-### Doğrudan İndirme (`v0.4.0`)
+### Doğrudan İndirme (`v0.4.1`)
 
 | Platform | Paket | İndirme |
 | :--- | :--- | :--- |
-| Windows (x64) | NSIS Kurulum (`.exe`) | [Aegis_0.4.0_x64-setup.exe](https://github.com/DrXendria/Aegis/releases/download/v0.4.0/Aegis_0.4.0_x64-setup.exe) |
-| Windows (x64) | MSI Paketi (`.msi`) | [Aegis_0.4.0_x64_en-US.msi](https://github.com/DrXendria/Aegis/releases/download/v0.4.0/Aegis_0.4.0_x64_en-US.msi) |
-| macOS (Apple Silicon) | Disk Kalıbı (`.dmg`) | [Aegis_0.4.0_aarch64.dmg](https://github.com/DrXendria/Aegis/releases/download/v0.4.0/Aegis_0.4.0_aarch64.dmg) |
-| Linux (Evrensel) | Taşınabilir (`.AppImage`) | [Aegis_0.4.0_amd64.AppImage](https://github.com/DrXendria/Aegis/releases/download/v0.4.0/Aegis_0.4.0_amd64.AppImage) |
-| Linux (Debian / Ubuntu / Mint) | Debian Paketi (`.deb`) | [Aegis_0.4.0_amd64.deb](https://github.com/DrXendria/Aegis/releases/download/v0.4.0/Aegis_0.4.0_amd64.deb) |
-| Linux (Fedora / RHEL / openSUSE) | RPM Paketi (`.rpm`) | [Aegis-0.4.0-1.x86_64.rpm](https://github.com/DrXendria/Aegis/releases/download/v0.4.0/Aegis-0.4.0-1.x86_64.rpm) |
+| Windows (x64) | NSIS Kurulum (`.exe`) | [Aegis_0.4.1_x64-setup.exe](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis_0.4.1_x64-setup.exe) |
+| Windows (x64) | MSI Paketi (`.msi`) | [Aegis_0.4.1_x64_en-US.msi](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis_0.4.1_x64_en-US.msi) |
+| macOS (Apple Silicon) | Disk Kalıbı (`.dmg`) | [Aegis_0.4.1_aarch64.dmg](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis_0.4.1_aarch64.dmg) |
+| Linux (Evrensel) | Taşınabilir (`.AppImage`) | [Aegis_0.4.1_amd64.AppImage](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis_0.4.1_amd64.AppImage) |
+| Linux (Debian / Ubuntu / Mint) | Debian Paketi (`.deb`) | [Aegis_0.4.1_amd64.deb](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis_0.4.1_amd64.deb) |
+| Linux (Fedora / RHEL / openSUSE) | RPM Paketi (`.rpm`) | [Aegis-0.4.1-1.x86_64.rpm](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis-0.4.1-1.x86_64.rpm) |
 | Tarayıcı Eklentisi (Firefox) | Mozilla Add-ons (Resmi Mağaza) | [Firefox için İndir](https://addons.mozilla.org/addon/aegis-vault/) |
 | Tarayıcı Eklentisi (Opera GX / Chrome / Brave / Edge) | Manifest V3 (`.zip`) | [Aegis_v0.3.3_browser-extension.zip](https://github.com/DrXendria/Aegis/releases/download/ext-v0.3.3/Aegis_v0.3.3_browser-extension.zip) |
 
