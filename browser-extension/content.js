@@ -10,6 +10,7 @@
 
   let cachedMatches = [];
   let cachedCards = [];
+  let isSavePromptMuted = false;
 
   function getHost() {
     return window.location.hostname.replace(/^www\./, '');
@@ -407,7 +408,7 @@
     card.appendChild(actionsEl);
 
     const remove = () => host.remove();
-    const dismiss = async () => {
+    const dismissOnce = async () => {
       remove();
       try {
         await chrome.runtime.sendMessage({ type: 'PENDING_SAVE_CLEAR' });
@@ -415,9 +416,18 @@
         // Ignore
       }
     };
+    const muteSiteAndDismiss = async () => {
+      isSavePromptMuted = true;
+      remove();
+      try {
+        await chrome.runtime.sendMessage({ type: 'SAVE_PROMPT_MUTE_HOST', host: getHost() });
+      } catch {
+        // Ignore
+      }
+    };
 
-    closeBtn.addEventListener('click', dismiss);
-    dismissBtn.addEventListener('click', dismiss);
+    closeBtn.addEventListener('click', dismissOnce);
+    dismissBtn.addEventListener('click', muteSiteAndDismiss);
 
     if (kind === 'password') {
       const siteStrong = document.createElement('strong');
@@ -518,13 +528,21 @@
     document.documentElement.appendChild(host);
   }
 
-  // On load: restore any pending save prompt after redirects/2FA + check autofill
+  // On load: check per-site mute state, restore pending save prompt after redirects/2FA + check autofill
   (async () => {
     try {
-      const res = await chrome.runtime.sendMessage({ type: 'PENDING_SAVE_GET' });
-      const pending = res?.pendingSave;
-      if (pending && pending.payload) {
-        showSaveBanner(pending.kind || 'password', pending.payload);
+      const muteRes = await chrome.runtime.sendMessage({
+        type: 'SAVE_PROMPT_IS_MUTED',
+        host: getHost(),
+      });
+      isSavePromptMuted = Boolean(muteRes?.muted);
+
+      if (!isSavePromptMuted) {
+        const res = await chrome.runtime.sendMessage({ type: 'PENDING_SAVE_GET' });
+        const pending = res?.pendingSave;
+        if (pending && pending.payload) {
+          showSaveBanner(pending.kind || 'password', pending.payload);
+        }
       }
     } catch {
       // Ignore
@@ -599,6 +617,9 @@
     (event) => {
       const form = event.target;
       if (!(form instanceof HTMLFormElement)) return;
+      if (isSavePromptMuted) return;
+
+      const host = getHost();
 
       // 1. Check credit card / subscription checkout submission
       const { numberInput, expiryInput, cvvInput } = findCardInputs(form);
@@ -613,7 +634,7 @@
           detectedSub: detectSubscriptionPrice(),
         };
         chrome.runtime
-          .sendMessage({ type: 'PENDING_SAVE_SET', kind: 'card', payload: cardPayload })
+          .sendMessage({ type: 'PENDING_SAVE_SET', host, kind: 'card', payload: cardPayload })
           .catch(() => {});
         setTimeout(() => showSaveBanner('card', cardPayload), 250);
         return;
@@ -623,7 +644,6 @@
       const { usernameInput, passwordInput } = findCredentialInputs(form);
       if (!passwordInput || !passwordInput.value || passwordInput.value.length < 3) return;
 
-      const host = getHost();
       const username = usernameInput ? usernameInput.value.trim() : '';
       const password = passwordInput.value;
 
@@ -636,7 +656,7 @@
 
       const credPayload = { title: host, username, password };
       chrome.runtime
-        .sendMessage({ type: 'PENDING_SAVE_SET', kind: 'password', payload: credPayload })
+        .sendMessage({ type: 'PENDING_SAVE_SET', host, kind: 'password', payload: credPayload })
         .catch(() => {});
 
       setTimeout(() => showSaveBanner('password', credPayload), 250);
@@ -645,6 +665,11 @@
   );
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message.type === 'AEGIS_SET_SAVE_MUTED') {
+      isSavePromptMuted = Boolean(message.muted);
+      sendResponse({ ok: true });
+      return false;
+    }
     if (message.type === 'AEGIS_FILL') {
       sendResponse({ ok: fillCredentials(message.username || '', message.password || '') });
       return false;

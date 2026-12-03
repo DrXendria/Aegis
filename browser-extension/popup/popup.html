@@ -42,10 +42,27 @@
       <div class="search-wrap">
         <input id="search-input" type="search" placeholder="Search unlocked vault..." autocomplete="off">
       </div>
+      <div id="muted-bar" class="muted-bar hidden">
+        <span>Auto-save popup muted on this site</span>
+        <button id="unmute-btn" type="button" class="link-btn">Re-enable</button>
+      </div>
       <div id="site-label" class="section-label">Matching this site</div>
       <div id="entries-list" class="entries"></div>
+      <form id="add-login-form" class="add-login-form hidden">
+        <input id="add-login-site" type="text" placeholder="Site (e.g. github.com)" required>
+        <input id="add-login-user" type="text" placeholder="Username or email">
+        <input id="add-login-pass" type="password" placeholder="Password" required>
+        <div class="row">
+          <button id="add-login-save" type="submit" class="btn primary full">Save Login</button>
+          <button id="add-login-cancel" type="button" class="btn">Cancel</button>
+        </div>
+        <p id="add-login-msg" class="muted hidden"></p>
+      </form>
       <div class="footer-bar">
-        <button id="gen-btn" type="button" class="btn full">Generate &amp; Copy 20-char Password</button>
+        <div class="row">
+          <button id="add-login-toggle" type="button" class="btn">+ Add Login</button>
+          <button id="gen-btn" type="button" class="btn full">Generate Password</button>
+        </div>
       </div>
     </div>
 

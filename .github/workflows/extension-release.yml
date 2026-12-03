@@ -1,0 +1,118 @@
+name: Browser Extension Release
+
+on:
+  push:
+    tags:
+      - 'ext-v*'
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: 'Create or update GitHub Release with the extension ZIP'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  publish-extension:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate manifest and extension scripts
+        id: validate
+        run: |
+          node --check browser-extension/service-worker.js
+          node --check browser-extension/content.js
+          node --check browser-extension/popup/popup.js
+
+          if grep -rn "innerHTML" browser-extension/; then
+            echo "::error::innerHTML usage detected in browser-extension/ (disallowed for AMO compliance)."
+            exit 1
+          fi
+
+          EXT_VERSION=$(node -p "JSON.parse(require('fs').readFileSync('browser-extension/manifest.json', 'utf8')).version")
+          if [ -z "$EXT_VERSION" ]; then
+            echo "::error::Could not read version from browser-extension/manifest.json"
+            exit 1
+          fi
+
+          echo "version=${EXT_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "zip_name=Aegis_v${EXT_VERSION}_browser-extension.zip" >> "$GITHUB_OUTPUT"
+          echo "Validated browser extension v${EXT_VERSION}"
+
+      - name: Package browser extension ZIP
+        run: |
+          mkdir -p dist-ext
+          (cd browser-extension && zip -r "../dist-ext/${{ steps.validate.outputs.zip_name }}" . -x "*.DS_Store" "__MACOSX/*" "*.map")
+          ls -lh "dist-ext/${{ steps.validate.outputs.zip_name }}"
+
+      - name: Upload extension ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegis-browser-extension-v${{ steps.validate.outputs.version }}
+          path: dist-ext/${{ steps.validate.outputs.zip_name }}
+
+      - name: Create or update GitHub Release
+        if: startsWith(github.ref, 'refs/tags/ext-v') || inputs.create_release == true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EXT_VERSION: ${{ steps.validate.outputs.version }}
+          ZIP_NAME: ${{ steps.validate.outputs.zip_name }}
+        run: |
+          TAG="ext-v${EXT_VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist-ext/${ZIP_NAME}" --clobber
+          else
+            gh release create "$TAG" "dist-ext/${ZIP_NAME}" \
+              --title "Aegis Vault Browser Extension v${EXT_VERSION}" \
+              --notes "Browser extension release \`v${EXT_VERSION}\` for Firefox, Zen, Opera GX, Chrome, Brave, and Edge."
+          fi
+
+      - name: Check Mozilla AMO credentials
+        id: amo_check
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          if [ -n "$AMO_JWT_ISSUER" ] && [ -n "$AMO_JWT_SECRET" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::AMO_JWT_ISSUER / AMO_JWT_SECRET not set — skipping automatic Mozilla Add-ons publish."
+          fi
+
+      - name: Publish to Mozilla Add-ons (AMO)
+        if: steps.amo_check.outputs.enabled == 'true'
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          npx --yes web-ext sign \
+            --source-dir browser-extension \
+            --artifacts-dir web-ext-artifacts \
+            --channel=listed \
+            --api-key "$AMO_JWT_ISSUER" \
+            --api-secret "$AMO_JWT_SECRET"
+
+      - name: Write release summary
+        run: |
+          {
+            echo "### Aegis Vault Browser Extension v${{ steps.validate.outputs.version }}"
+            echo ""
+            echo "- **Package:** \`${{ steps.validate.outputs.zip_name }}\`"
+            if [ "${{ steps.amo_check.outputs.enabled }}" = "true" ]; then
+              echo "- **Mozilla Add-ons (Firefox / Zen):** Submitted automatically via \`web-ext sign\`"
+            else
+              echo "- **Mozilla Add-ons (Firefox / Zen):** Skipped (add \`AMO_JWT_ISSUER\` and \`AMO_JWT_SECRET\` repo secrets to enable)"
+            fi
+            echo "- **Opera Add-ons:** No public publish API — upload the built ZIP at https://addons.opera.com/developer/"
+          } >> "$GITHUB_STEP_SUMMARY"

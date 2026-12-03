@@ -20,10 +20,20 @@ const viewCards = document.getElementById('view-cards');
 const viewSub = document.getElementById('view-sub');
 
 const searchInput = document.getElementById('search-input');
+const mutedBar = document.getElementById('muted-bar');
+const unmuteBtn = document.getElementById('unmute-btn');
 const siteLabel = document.getElementById('site-label');
 const entriesList = document.getElementById('entries-list');
 const cardsList = document.getElementById('cards-list');
 const genBtn = document.getElementById('gen-btn');
+const addLoginToggle = document.getElementById('add-login-toggle');
+const addLoginForm = document.getElementById('add-login-form');
+const addLoginSite = document.getElementById('add-login-site');
+const addLoginUser = document.getElementById('add-login-user');
+const addLoginPass = document.getElementById('add-login-pass');
+const addLoginSave = document.getElementById('add-login-save');
+const addLoginCancel = document.getElementById('add-login-cancel');
+const addLoginMsg = document.getElementById('add-login-msg');
 
 const subTitle = document.getElementById('sub-title');
 const subCost = document.getElementById('sub-cost');
@@ -240,6 +250,7 @@ async function loadMatchingEntries() {
 
   setPill(res.offline ? 'Offline Ready' : 'Unlocked', 'pill-ok');
   showOnly(mainPanel);
+  await refreshMutedState();
   const total = res.data?.total ?? 0;
   renderEntries(
     res.data?.entries || [],
@@ -247,6 +258,22 @@ async function loadMatchingEntries() {
       ? `No saved logins matched "${currentHost}" (${total} password${total === 1 ? '' : 's'} synced). Use search above to pick any entry.`
       : `Use search above to find a saved login (${total} synced).`
   );
+}
+
+async function refreshMutedState() {
+  if (!currentHost) {
+    mutedBar.classList.add('hidden');
+    return;
+  }
+  try {
+    const res = await chrome.runtime.sendMessage({
+      type: 'SAVE_PROMPT_IS_MUTED',
+      host: currentHost,
+    });
+    mutedBar.classList.toggle('hidden', !res?.muted);
+  } catch {
+    mutedBar.classList.add('hidden');
+  }
 }
 
 async function loadCards() {
@@ -407,10 +434,66 @@ genBtn.addEventListener('click', async () => {
       // No password field on current tab
     }
   }
-  genBtn.textContent = 'Copied to clipboard!';
+  genBtn.textContent = 'Copied!';
   setTimeout(() => {
-    genBtn.textContent = 'Generate & Copy 20-char Password';
+    genBtn.textContent = 'Generate Password';
   }, 1500);
+});
+
+unmuteBtn.addEventListener('click', async () => {
+  if (!currentHost) return;
+  await chrome.runtime.sendMessage({ type: 'SAVE_PROMPT_UNMUTE_HOST', host: currentHost });
+  mutedBar.classList.add('hidden');
+  if (currentTab?.id) {
+    chrome.tabs.sendMessage(currentTab.id, { type: 'AEGIS_SET_SAVE_MUTED', muted: false }).catch(() => {});
+  }
+});
+
+addLoginToggle.addEventListener('click', () => {
+  const opening = addLoginForm.classList.contains('hidden');
+  addLoginForm.classList.toggle('hidden', !opening);
+  addLoginMsg.classList.add('hidden');
+  if (opening) {
+    addLoginSite.value = currentHost || '';
+    addLoginUser.value = '';
+    addLoginPass.value = '';
+    (currentHost ? addLoginUser : addLoginSite).focus();
+  }
+});
+
+addLoginCancel.addEventListener('click', () => {
+  addLoginForm.classList.add('hidden');
+  addLoginMsg.classList.add('hidden');
+});
+
+addLoginForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const title = addLoginSite.value.trim();
+  const username = addLoginUser.value.trim();
+  const password = addLoginPass.value;
+  if (!title || !password) return;
+
+  addLoginSave.disabled = true;
+  addLoginSave.textContent = 'Saving...';
+  addLoginMsg.classList.add('hidden');
+
+  const res = await chrome.runtime.sendMessage({
+    type: 'BRIDGE_SAVE',
+    title,
+    username,
+    password,
+  });
+
+  addLoginSave.disabled = false;
+  addLoginSave.textContent = 'Save Login';
+
+  if (res?.ok) {
+    addLoginForm.classList.add('hidden');
+    await loadMatchingEntries();
+  } else {
+    addLoginMsg.textContent = res?.status === 423 ? 'Unlock Aegis Desktop first.' : 'Could not save login.';
+    addLoginMsg.classList.remove('hidden');
+  }
 });
 
 init();

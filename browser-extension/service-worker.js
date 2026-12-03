@@ -6,6 +6,49 @@ async function getToken() {
   return aegisToken.trim();
 }
 
+function normalizeMutedHost(input) {
+  const raw = String(input || '').trim();
+  if (!raw) return '';
+  try {
+    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+      return new URL(raw).hostname.toLowerCase().replace(/^www\./, '');
+    }
+  } catch {
+    // Fall back to plain hostname normalization
+  }
+  return raw.toLowerCase().replace(/^www\./, '');
+}
+
+async function getMutedHosts() {
+  const res = await chrome.storage.local.get('mutedSaveHosts');
+  return Array.isArray(res.mutedSaveHosts) ? res.mutedSaveHosts : [];
+}
+
+async function isHostMuted(host) {
+  const norm = normalizeMutedHost(host);
+  if (!norm) return false;
+  const list = await getMutedHosts();
+  return list.includes(norm);
+}
+
+async function muteHost(host) {
+  const norm = normalizeMutedHost(host);
+  if (!norm) return;
+  const list = await getMutedHosts();
+  if (!list.includes(norm)) {
+    list.push(norm);
+    await chrome.storage.local.set({ mutedSaveHosts: list });
+  }
+}
+
+async function unmuteHost(host) {
+  const norm = normalizeMutedHost(host);
+  if (!norm) return;
+  const list = await getMutedHosts();
+  const next = list.filter((h) => h !== norm);
+  await chrome.storage.local.set({ mutedSaveHosts: next });
+}
+
 function bytesToBase64(bytes) {
   let binary = '';
   for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
@@ -504,10 +547,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
       if (message.type === 'PENDING_SAVE_SET') {
         const tabId = sender.tab?.id ?? null;
+        const host = normalizeMutedHost(message.host || sender.tab?.url || message.payload?.title || '');
+        if (host && (await isHostMuted(host))) {
+          sendResponse({ ok: true, muted: true });
+          return;
+        }
         if (tabId !== null && message.payload) {
           await chrome.storage.session.set({
             pendingSave: {
               tabId,
+              host,
               kind: message.kind || 'password',
               payload: message.payload,
               expiresAt: Date.now() + 3 * 60 * 1000,
@@ -522,6 +571,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const tabId = sender.tab?.id ?? null;
         const { pendingSave } = await chrome.storage.session.get('pendingSave');
         if (pendingSave && pendingSave.tabId === tabId && pendingSave.expiresAt > Date.now()) {
+          if (pendingSave.host && (await isHostMuted(pendingSave.host))) {
+            await chrome.storage.session.remove('pendingSave');
+            sendResponse({ ok: true, pendingSave: null });
+            return;
+          }
           sendResponse({ ok: true, pendingSave });
         } else {
           if (pendingSave && pendingSave.expiresAt <= Date.now()) {
@@ -535,6 +589,31 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (message.type === 'PENDING_SAVE_CLEAR') {
         await chrome.storage.session.remove('pendingSave');
         sendResponse({ ok: true });
+        return;
+      }
+
+      if (message.type === 'SAVE_PROMPT_MUTE_HOST') {
+        const host = normalizeMutedHost(message.host || sender.tab?.url || '');
+        if (host) {
+          await muteHost(host);
+        }
+        await chrome.storage.session.remove('pendingSave');
+        sendResponse({ ok: true, host });
+        return;
+      }
+
+      if (message.type === 'SAVE_PROMPT_UNMUTE_HOST') {
+        const host = normalizeMutedHost(message.host || '');
+        if (host) {
+          await unmuteHost(host);
+        }
+        sendResponse({ ok: true, host });
+        return;
+      }
+
+      if (message.type === 'SAVE_PROMPT_IS_MUTED') {
+        const host = normalizeMutedHost(message.host || sender.tab?.url || '');
+        sendResponse({ ok: true, muted: host ? await isHostMuted(host) : false });
         return;
       }
 
