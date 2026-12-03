@@ -27,6 +27,16 @@ export const CURRENCIES: CurrencyOption[] = [
   { code: 'IDR', symbol: 'Rp', label: 'IDR (Rp)' },
   { code: 'UAH', symbol: '₴', label: 'UAH (₴)' },
   { code: 'PHP', symbol: '₱', label: 'PHP (₱)' },
+  { code: 'CZK', symbol: 'Kč', label: 'CZK (Kč)' },
+  { code: 'HUF', symbol: 'Ft', label: 'HUF (Ft)' },
+  { code: 'BGN', symbol: 'лв', label: 'BGN (лв)' },
+  { code: 'THB', symbol: '฿', label: 'THB (฿)' },
+  { code: 'VND', symbol: '₫', label: 'VND (₫)' },
+  { code: 'RSD', symbol: 'дин', label: 'RSD (дин)' },
+  { code: 'BAM', symbol: 'KM', label: 'BAM (KM)' },
+  { code: 'RON', symbol: 'lei', label: 'RON (lei)' },
+  { code: 'AZN', symbol: '₼', label: 'AZN (₼)' },
+  { code: 'KES', symbol: 'KSh', label: 'KES (KSh)' },
 ];
 
 export const LANG_TO_CURRENCY: Record<string, string> = {
@@ -55,6 +65,18 @@ export const LANG_TO_CURRENCY: Record<string, string> = {
   id: 'IDR',
   uk: 'UAH',
   fil: 'PHP',
+  cs: 'CZK',
+  hu: 'HUF',
+  et: 'EUR',
+  bg: 'BGN',
+  th: 'THB',
+  vi: 'VND',
+  sr: 'RSD',
+  bs: 'BAM',
+  hr: 'EUR',
+  ro: 'RON',
+  az: 'AZN',
+  sw: 'KES',
 };
 
 export function getDefaultCurrencyForLang(lang: string): string {

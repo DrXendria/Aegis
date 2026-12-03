@@ -256,6 +256,126 @@ export const EXTRA_FAQS_BY_LANG: Record<string, FaqItem[]> = {
       a: 'Oo. Sa Profile maaari mong palitan ang email, account password, i-re-encrypt ang buong vault gamit ang bagong Master Password, o permanenteng burahin ang lokal na profile.',
     },
   ],
+  cs: [
+    {
+      q: 'Funguje rozšíření prohlížeče, i když je Aegis Desktop zavřený?',
+      a: 'Ano. Aegis Desktop nikdy neběží na pozadí po zavření. Rozšíření používá lokální offline mezipaměť šifrovanou AES-256-GCM pro vyplňování i ukládání a nové položky synchronizuje při příštím spuštění.',
+    },
+    {
+      q: 'Mohu změnit e-mail, Hlavní heslo nebo smazat svůj lokální trezor?',
+      a: 'Ano. V sekci Profil → Zabezpečení účtu a trezoru můžete upravit e-mail, změnit heslo účtu, znovu zašifrovat celý trezor novým Hlavním heslem nebo trvale smazat lokální profil a soubor .aegis.',
+    },
+  ],
+  hu: [
+    {
+      q: 'Működik a böngészőbővítmény akkor is, ha az Aegis Desktop be van zárva?',
+      a: 'Igen. Az Aegis Desktop bezárás után nem fut a háttérben. A bővítmény helyi, AES-256-GCM titkosítású offline gyorsítótárat használ, majd a következő indításkor szinkronizálja az új elemeket.',
+    },
+    {
+      q: 'Megváltoztathatom az e-mail címemet, a Mesterjelszavamat, vagy törölhetem a helyi széfemet?',
+      a: 'Igen. A Profil → Fiók- és széfbiztonság menüben módosíthatod az e-mail címed, a fiókjelszavad, újratitkosíthatod a széfet új Mesterjelszóval, vagy véglegesen törölheted a helyi profilt és a .aegis fájlt.',
+    },
+  ],
+  et: [
+    {
+      q: 'Kas brauserilaiendus töötab ka siis, kui Aegis Desktop on suletud?',
+      a: 'Jah. Aegis Desktop ei jää sulgemisel taustale tööle. Laiendus kasutab kohalikku AES-256-GCM krüpteeritud vahemälu ja sünkroonib uued kirjed järgmisel käivitamisel.',
+    },
+    {
+      q: 'Kas saan muuta oma e-posti, peaparooli või kustutada kohaliku hoidla?',
+      a: 'Jah. Profiil → Konto ja hoidla turvalisus all saad muuta kohalikku e-posti, kontoparooli, krüpteerida kogu hoidla uue peaparooliga või kustutada jäädavalt oma profiili ja .aegis faili.',
+    },
+  ],
+  bg: [
+    {
+      q: 'Работи ли разширението за браузър, когато Aegis Desktop е затворен?',
+      a: 'Да. Aegis Desktop не остава да работи във фонов режим. Разширението използва локален офлайн кеш, криптиран с AES-256-GCM, и синхронизира новите записи при следващото отваряне.',
+    },
+    {
+      q: 'Мога ли да сменя имейла, Главната парола или да изтрия локалния трезор?',
+      a: 'Да. В Профил → Сигурност на акаунта и трезора можете да промените имейла, паролата на акаунта, да прекриптирате трезора с нова Главна парола или да изтриете окончателно локалния профил и файла .aegis.',
+    },
+  ],
+  th: [
+    {
+      q: 'ส่วนขยายเบราว์เซอร์ยังทำงานไหมเมื่อปิด Aegis Desktop แล้ว?',
+      a: 'ทำงานได้ Aegis Desktop ไม่รันค้างไว้เบื้องหลัง ส่วนขยายจะใช้แคชออฟไลน์ที่เข้ารหัส AES-256-GCM เพื่อกรอกและบันทึกข้อมูลต่อ จากนั้นจะซิงก์รายการใหม่เมื่อคุณเปิด Aegis ครั้งถัดไป',
+    },
+    {
+      q: 'ฉันสามารถเปลี่ยนอีเมล รหัสผ่านหลัก หรือลบตู้นิรภัยบนเครื่องได้หรือไม่?',
+      a: 'ได้ ในเมนูโปรไฟล์ → ความปลอดภัยของบัญชีและตู้นิรภัย คุณสามารถเปลี่ยนอีเมล เปลี่ยนรหัสผ่านบัญชี เข้ารหัสตู้นิรภัยใหม่ด้วยรหัสผ่านหลักใหม่ หรือลบโปรไฟล์และไฟล์ .aegis อย่างถาวรได้',
+    },
+  ],
+  vi: [
+    {
+      q: 'Tiện ích trình duyệt có hoạt động khi Aegis Desktop đã đóng không?',
+      a: 'Có. Aegis Desktop không chạy ngầm khi đóng. Tiện ích dùng bộ nhớ đệm ngoại tuyến mã hóa AES-256-GCM để tiếp tục tự động điền và lưu, rồi đồng bộ các mục mới ở lần mở tiếp theo.',
+    },
+    {
+      q: 'Tôi có thể đổi email, Mật khẩu chính hoặc xóa két cục bộ không?',
+      a: 'Có. Trong Hồ sơ → Bảo mật tài khoản & két, bạn có thể cập nhật email, đổi mật khẩu tài khoản, mã hóa lại toàn bộ két bằng Mật khẩu chính mới hoặc xóa vĩnh viễn hồ sơ và tệp .aegis.',
+    },
+  ],
+  sr: [
+    {
+      q: 'Да ли додатак за прегледач ради када је Aegis Desktop затворен?',
+      a: 'Да. Aegis Desktop не остаје активан у позадини. Додатак користи локални офлајн кеш шифрован помоћу AES-256-GCM и синхронизује нове ставке при следећем отварању апликације.',
+    },
+    {
+      q: 'Могу ли да променим имејл, Главну лозинку или обришем локални трезор?',
+      a: 'Да. У одељку Профил → Безбедност налога и трезора можете променити имејл, лозинку налога, поново шифровати трезор новом Главном лозинком или трајно обрисати профил и .aegis датотеку.',
+    },
+  ],
+  bs: [
+    {
+      q: 'Da li dodatak za preglednik radi kada je Aegis Desktop zatvoren?',
+      a: 'Da. Aegis Desktop ne ostaje pokrenut u pozadini. Dodatak koristi lokalni offline keš šifriran pomoću AES-256-GCM i sinhronizira nove stavke pri sljedećem otvaranju aplikacije.',
+    },
+    {
+      q: 'Mogu li promijeniti e-mail, Glavnu lozinku ili obrisati lokalni trezor?',
+      a: 'Da. U odjeljku Profil → Sigurnost računa i trezora možete promijeniti e-mail, lozinku računa, ponovo šifrirati cijeli trezor novom Glavnom lozinkom ili trajno obrisati lokalni profil i .aegis datoteku.',
+    },
+  ],
+  hr: [
+    {
+      q: 'Radi li proširenje preglednika kada je Aegis Desktop zatvoren?',
+      a: 'Da. Aegis Desktop ne ostaje pokrenut u pozadini. Proširenje koristi lokalnu izvanmrežnu predmemoriju šifriranu pomoću AES-256-GCM i sinkronizira nove stavke pri sljedećem otvaranju aplikacije.',
+    },
+    {
+      q: 'Mogu li promijeniti e-poštu, Glavnu lozinku ili izbrisati lokalni trezor?',
+      a: 'Da. U odjeljku Profil → Sigurnost računa i trezora možete promijeniti e-poštu, lozinku računa, ponovno šifrirati cijeli trezor novom Glavnom lozinkom ili trajno izbrisati lokalni profil i .aegis datoteku.',
+    },
+  ],
+  ro: [
+    {
+      q: 'Funcționează extensia de browser când Aegis Desktop este închis?',
+      a: 'Da. Aegis Desktop nu rămâne pornit în fundal. Extensia folosește un cache local offline criptat AES-256-GCM pentru completare și salvare, apoi sincronizează elementele noi la următoarea deschidere.',
+    },
+    {
+      q: 'Pot schimba adresa de e-mail, Parola Principală sau pot șterge seiful local?',
+      a: 'Da. În Profil → Securitate cont și seif poți actualiza e-mailul local, schimba parola contului, recripta întregul seif cu o nouă Parolă Principală sau șterge definitiv profilul local și fișierul .aegis.',
+    },
+  ],
+  az: [
+    {
+      q: 'Aegis Desktop bağlı olduqda brauzer genişləndirməsi işləyirmi?',
+      a: 'Bəli. Aegis Desktop bağlandıqda arxa planda işləmir. Genişləndirmə AES-256-GCM ilə şifrələnmiş yerli oflayn keşdən istifadə edir və növbəti açılışda yeni qeydləri sinxronlaşdırır.',
+    },
+    {
+      q: 'E-poçtumu, Əsas Şifrəmi dəyişə və ya yerli kassamı silə bilərəmmi?',
+      a: 'Bəli. Profil → Hesab və Kassa Təhlükəsizliyi bölməsində e-poçtunuzu, hesab şifrənizi dəyişə, bütün kassanı yeni Əsas Şifrə ilə yenidən şifrələyə və ya yerli profilinizi və .aegis faylını birdəfəlik silə bilərsiniz.',
+    },
+  ],
+  sw: [
+    {
+      q: 'Je, kiendelezi cha kivinjari hufanya kazi wakati Aegis Desktop imefungwa?',
+      a: 'Ndiyo. Aegis Desktop haibaki ikiendelea nyuma unapofunga programu. Kiendelezi hutumia hifadhi ya muda iliyosimbwa kwa AES-256-GCM na husawazisha vipengee vipya utakapoifungua tena.',
+    },
+    {
+      q: 'Je, ninaweza kubadilisha barua pepe, Nenosiri Kuu, au kufuta hifadhi yangu ya ndani?',
+      a: 'Ndiyo. Katika Wasifu → Usalama wa Akaunti na Hifadhi unaweza kusasisha barua pepe, kubadilisha nenosiri la akaunti, kusimba upya hifadhi yote kwa Nenosiri Kuu jipya, au kufuta kabisa wasifu wako na faili ya .aegis.',
+    },
+  ],
 };
 
 export function getExtraFaqs(lang: string): FaqItem[] {

@@ -1,5 +1,6 @@
 import { LANGS_A } from './i18n.langs-a';
 import { LANGS_B } from './i18n.langs-b';
+import { LANGS_C } from './i18n.langs-c';
 
 export interface LangOption {
   code: string;
@@ -33,6 +34,18 @@ export const SUPPORTED_LANGUAGES: LangOption[] = [
   { code: 'id', label: 'Bahasa Indonesia' },
   { code: 'uk', label: 'Українська' },
   { code: 'fil', label: 'Filipino' },
+  { code: 'cs', label: 'Čeština' },
+  { code: 'hu', label: 'Magyar' },
+  { code: 'et', label: 'Eesti' },
+  { code: 'bg', label: 'Български' },
+  { code: 'th', label: 'ไทย' },
+  { code: 'vi', label: 'Tiếng Việt' },
+  { code: 'sr', label: 'Српски' },
+  { code: 'bs', label: 'Bosanski' },
+  { code: 'hr', label: 'Hrvatski' },
+  { code: 'ro', label: 'Română' },
+  { code: 'az', label: 'Azərbaycanca' },
+  { code: 'sw', label: 'Kiswahili' },
 ];
 
 export type TranslationKeys = {
@@ -108,6 +121,7 @@ export type TranslationKeys = {
 const ALL_TRANSLATIONS: Record<string, TranslationKeys> = {
   ...LANGS_A,
   ...LANGS_B,
+  ...LANGS_C,
 };
 
 export function getTranslations(lang: string): TranslationKeys {

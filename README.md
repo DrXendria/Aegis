@@ -145,8 +145,8 @@ sequenceDiagram
 - **Full Local Account Management:** Change email, Layer-1 account password, Layer-2 Master Password (with atomic vault re-encryption), or permanently delete your local profile and vault.
 - **One-Click Migration:** Import directly from Google Chrome (`.csv`), Bitwarden (`.csv` / `.json`), LastPass (`.csv`), or previous Aegis v2 encrypted backups (`.json`).
 - **Password Health:** Built-in cryptographic password generator and automatic 90-day aging reminders.
-- **Cards, Notes & Subscriptions:** Masked payment cards, encrypted notes, and recurring subscription tracking across 22 currencies with language-prioritized currency ordering and exact per-currency totals.
-- **25 Languages:** Complete native localization with persistent language selection and RTL support.
+- **Cards, Notes & Subscriptions:** Masked payment cards, encrypted notes, and recurring subscription tracking across 32 offline currencies with language-prioritized currency ordering and exact per-currency totals.
+- **37 Languages:** Complete native localization with persistent language selection and RTL support.
 
 ---
 
@@ -159,6 +159,9 @@ sequenceDiagram
 | 한국어 (`ko`) | 日本語 (`ja`) | العربية (`ar`) | فارسی (`fa`) | Ελληνικά (`el`) |
 | עברית (`he`) | Dansk (`da`) | Norsk (`no`) | Svenska (`sv`) | Suomi (`fi`) |
 | Nederlands (`nl`) | Polski (`pl`) | Bahasa Indonesia (`id`) | Українська (`uk`) | Filipino (`fil`) |
+| Čeština (`cs`) | Magyar (`hu`) | Eesti (`et`) | Български (`bg`) | ไทย (`th`) |
+| Tiếng Việt (`vi`) | Српски (`sr`) | Bosanski (`bs`) | Hrvatski (`hr`) | Română (`ro`) |
+| Azərbaycanca (`az`) | Kiswahili (`sw`) | | | |
 
 ---
 
@@ -190,9 +193,9 @@ npm run tauri build
 | 100% Local / Offline | Yes | No | Self-host only | No |
 | PBKDF2 Iterations | `600,000` | `650,000` | `600,000` | `100,100` |
 | Automatic Local Backups | Built-in (14d) | No | No | No |
-| Subscription Tracker | Built-in (22 FX) | No | No | No |
+| Subscription Tracker | Built-in (32 FX) | No | No | No |
 | Open Source | GPL-3.0 | No | GPL-3.0 | No |
-| Languages | 25 | 12 | 16 | 8 |
+| Languages | 37 | 12 | 16 | 8 |
 | Price | Free | \$35.88 / yr | \$10.00 / yr | \$36.00 / yr |
 
 ---

@@ -311,6 +311,150 @@ export const INSTALL_NOTES_BY_LANG: Record<string, InstallNotesCopy> = {
     linuxBody:
       'Para sa AppImage, gawing executable muna (chmod +x Aegis_*.AppImage), o direktang i-install ang .deb o .rpm package.',
   },
+  cs: {
+    heading: 'Poznámky k první instalaci',
+    macosTitle: 'macOS',
+    macosBody:
+      'Protože Aegis zatím není podepsán placeným certifikátem Apple, může macOS zobrazit varování o neznámém vývojáři. Klikněte na Aegis pravým tlačítkem a zvolte Otevřít, nebo spusťte: xattr -cr /Applications/Aegis.app',
+    windowsTitle: 'Windows',
+    windowsBody:
+      'Pokud se při prvním spuštění zobrazí Windows SmartScreen, klikněte na „Další informace“ a poté na „Přesto spustit“.',
+    linuxTitle: 'Linux',
+    linuxBody:
+      'U souboru AppImage nejprve nastavte oprávnění ke spuštění (chmod +x Aegis_*.AppImage), nebo na Fedoře či Debianu/Ubuntu nainstalujte přímo balíček .rpm či .deb.',
+  },
+  hu: {
+    heading: 'Első telepítési megjegyzések',
+    macosTitle: 'macOS',
+    macosBody:
+      'Mivel az Aegis még nincs fizetős Apple-tanúsítvánnyal aláírva, a macOS „azonosítatlan fejlesztő” figyelmeztetést mutathat. Kattints jobb gombbal az Aegisre és válaszd a Megnyitás opciót, vagy futtasd: xattr -cr /Applications/Aegis.app',
+    windowsTitle: 'Windows',
+    windowsBody:
+      'Ha első indításkor megjelenik a Windows SmartScreen, kattints a „További információ”, majd a „Futtatás mindenképpen” gombra.',
+    linuxTitle: 'Linux',
+    linuxBody:
+      'AppImage esetén először tedd futtathatóvá (chmod +x Aegis_*.AppImage), vagy Fedora, illetve Debian/Ubuntu rendszeren telepítsd közvetlenül a .rpm vagy .deb csomagot.',
+  },
+  et: {
+    heading: 'Esimese paigalduse märkused',
+    macosTitle: 'macOS',
+    macosBody:
+      'Kuna Aegis ei ole veel tasulise Apple’i sertifikaadiga allkirjastatud, võib macOS näidata tundmatu arendaja hoiatust. Tee Aegisel paremklõps ja vali Ava või käivita: xattr -cr /Applications/Aegis.app',
+    windowsTitle: 'Windows',
+    windowsBody:
+      'Kui esimesel käivitamisel ilmub Windows SmartScreen, klõpsa „Lisateave“ ja seejärel „Käivita ikkagi“.',
+    linuxTitle: 'Linux',
+    linuxBody:
+      'AppImage’i puhul muuda fail esmalt käivitatavaks (chmod +x Aegis_*.AppImage) või paigalda Fedoral / Debianil / Ubuntul otse .rpm või .deb pakett.',
+  },
+  bg: {
+    heading: 'Бележки за първа инсталация',
+    macosTitle: 'macOS',
+    macosBody:
+      'Тъй като Aegis все още не е подписан с платен Apple сертификат, macOS може да покаже предупреждение. Кликнете с десен бутон върху Aegis → Отвори или изпълнете: xattr -cr /Applications/Aegis.app',
+    windowsTitle: 'Windows',
+    windowsBody:
+      'Ако при първо стартиране се появи Windows SmartScreen, натиснете „Повече информация“ и след това „Изпълни въпреки това“.',
+    linuxTitle: 'Linux',
+    linuxBody:
+      'За AppImage първо го направете изпълним (chmod +x Aegis_*.AppImage) или инсталирайте директно пакета .rpm или .deb.',
+  },
+  th: {
+    heading: 'หมายเหตุสำหรับการติดตั้งครั้งแรก',
+    macosTitle: 'macOS',
+    macosBody:
+      'เนื่องจาก Aegis ยังไม่ได้ลงนามด้วยใบรับรอง Apple แบบเสียค่าใช้จ่าย macOS อาจแสดงคำเตือนผู้พัฒนาที่ไม่รู้จัก ให้คลิกขวาที่ Aegis แล้วเลือก Open หรือรันคำสั่ง: xattr -cr /Applications/Aegis.app',
+    windowsTitle: 'Windows',
+    windowsBody:
+      'หากหน้าต่าง Windows SmartScreen ปรากฏในการเปิดครั้งแรก ให้คลิก "More info" แล้วเลือก "Run anyway"',
+    linuxTitle: 'Linux',
+    linuxBody:
+      'สำหรับ AppImage ให้กำหนดสิทธิ์รันไฟล์ก่อน (chmod +x Aegis_*.AppImage) หรือติดตั้งแพ็กเกจ .rpm หรือ .deb โดยตรงบน Fedora หรือ Debian/Ubuntu',
+  },
+  vi: {
+    heading: 'Lưu ý khi cài đặt lần đầu',
+    macosTitle: 'macOS',
+    macosBody:
+      'Vì Aegis chưa được ký bằng chứng chỉ Apple trả phí, macOS có thể cảnh báo nhà phát triển không xác định. Nhấp chuột phải vào Aegis và chọn Mở, hoặc chạy: xattr -cr /Applications/Aegis.app',
+    windowsTitle: 'Windows',
+    windowsBody:
+      'Nếu Windows SmartScreen xuất hiện ở lần mở đầu tiên, hãy nhấn "More info" rồi chọn "Run anyway".',
+    linuxTitle: 'Linux',
+    linuxBody:
+      'Với AppImage, hãy cấp quyền thực thi trước (chmod +x Aegis_*.AppImage), hoặc cài trực tiếp gói .rpm hay .deb trên Fedora hoặc Debian/Ubuntu.',
+  },
+  sr: {
+    heading: 'Напомене за прву инсталацију',
+    macosTitle: 'macOS',
+    macosBody:
+      'Пошто Aegis још није потписан плаћеним Apple сертификатом, macOS може приказати упозорење. Кликните десним тастером на Aegis и изаберите Отвори, или покрените: xattr -cr /Applications/Aegis.app',
+    windowsTitle: 'Windows',
+    windowsBody:
+      'Ако се при првом покретању појави Windows SmartScreen, кликните на „Више информација“, а затим на „Ипак покрени“.',
+    linuxTitle: 'Linux',
+    linuxBody:
+      'За AppImage прво омогућите извршавање (chmod +x Aegis_*.AppImage), или директно инсталирајте .rpm односно .deb пакет.',
+  },
+  bs: {
+    heading: 'Napomene za prvu instalaciju',
+    macosTitle: 'macOS',
+    macosBody:
+      'Budući da Aegis još nije potpisan plaćenim Apple certifikatom, macOS može prikazati upozorenje. Kliknite desnim klikom na Aegis i odaberite Otvori, ili pokrenite: xattr -cr /Applications/Aegis.app',
+    windowsTitle: 'Windows',
+    windowsBody:
+      'Ako se pri prvom pokretanju pojavi Windows SmartScreen, kliknite na „Više informacija“, a zatim na „Ipak pokreni“.',
+    linuxTitle: 'Linux',
+    linuxBody:
+      'Za AppImage prvo omogućite izvršavanje (chmod +x Aegis_*.AppImage), ili direktno instalirajte .rpm odnosno .deb paket.',
+  },
+  hr: {
+    heading: 'Napomene za prvu instalaciju',
+    macosTitle: 'macOS',
+    macosBody:
+      'Budući da Aegis još nije potpisan plaćenim Apple certifikatom, macOS može prikazati upozorenje. Desnim klikom na Aegis odaberite Otvori ili pokrenite: xattr -cr /Applications/Aegis.app',
+    windowsTitle: 'Windows',
+    windowsBody:
+      'Ako se pri prvom pokretanju pojavi Windows SmartScreen, kliknite „Više informacija“, a zatim „Svejedno pokreni“.',
+    linuxTitle: 'Linux',
+    linuxBody:
+      'Za AppImage prvo omogućite izvršavanje (chmod +x Aegis_*.AppImage) ili izravno instalirajte paket .rpm odnosno .deb.',
+  },
+  ro: {
+    heading: 'Note pentru prima instalare',
+    macosTitle: 'macOS',
+    macosBody:
+      'Deoarece Aegis nu este încă semnat cu un certificat Apple plătit, macOS poate afișa un avertisment. Fă clic dreapta pe Aegis și alege Deschide, sau rulează: xattr -cr /Applications/Aegis.app',
+    windowsTitle: 'Windows',
+    windowsBody:
+      'Dacă apare Windows SmartScreen la prima pornire, apasă „Mai multe informații” și apoi „Rulează oricum”.',
+    linuxTitle: 'Linux',
+    linuxBody:
+      'Pentru AppImage fă fișierul executabil (chmod +x Aegis_*.AppImage) sau instalează direct pachetul .rpm ori .deb pe Fedora sau Debian/Ubuntu.',
+  },
+  az: {
+    heading: 'İlk quraşdırma qeydləri',
+    macosTitle: 'macOS',
+    macosBody:
+      'Aegis hələ ödənişli Apple sertifikatı ilə imzalanmadığı üçün macOS naməlum tərtibatçı xəbərdarlığı göstərə bilər. Aegis üzərinə sağ klikləyib Aç seçin və ya icra edin: xattr -cr /Applications/Aegis.app',
+    windowsTitle: 'Windows',
+    windowsBody:
+      'İlk açılışda Windows SmartScreen görünərsə, „Ətraflı məlumat“ və sonra „Yenə də icra et“ düyməsini klikləyin.',
+    linuxTitle: 'Linux',
+    linuxBody:
+      'AppImage üçün əvvəlcə icra icazəsi verin (chmod +x Aegis_*.AppImage), yaxud Fedora və ya Debian/Ubuntu sistemində birbaşa .rpm / .deb paketini quraşdırın.',
+  },
+  sw: {
+    heading: 'Maelezo ya usakinishaji wa kwanza',
+    macosTitle: 'macOS',
+    macosBody:
+      'Kwa kuwa Aegis bado haijatiwa saini kwa cheti cha kulipia cha Apple, macOS inaweza kuonyesha onyo. Bofya kulia kwenye Aegis na uchague Open, au endesha: xattr -cr /Applications/Aegis.app',
+    windowsTitle: 'Windows',
+    windowsBody:
+      'Ikiwa Windows SmartScreen itatokea mara ya kwanza, bofya "More info" kisha "Run anyway".',
+    linuxTitle: 'Linux',
+    linuxBody:
+      'Kwa AppImage, iruhusu iweze kuendeshwa kwanza (chmod +x Aegis_*.AppImage), au sakinisha kifurushi cha .rpm au .deb moja kwa moja.',
+  },
 };
 
 export function getInstallNotes(lang: string): InstallNotesCopy {

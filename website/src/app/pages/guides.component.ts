@@ -4,11 +4,13 @@ import { I18nService } from '../services/i18n.service';
 import { SeoService } from '../services/seo.service';
 import { GUIDES_A, type SecurityGuide } from './guides.data-a';
 import { GUIDES_B } from './guides.data-b';
+import { GUIDES_C } from './guides.data-c';
 import { getExtensionGuide } from './guides.ext-data';
 
 const ALL_GUIDES: Record<string, SecurityGuide[]> = {
   ...GUIDES_A,
   ...GUIDES_B,
+  ...GUIDES_C,
 };
 
 @Component({

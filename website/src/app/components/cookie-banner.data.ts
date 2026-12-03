@@ -235,6 +235,114 @@ export const COOKIE_COPY_BY_LANG: Record<string, CookieCopy> = {
     privacyLink: 'Patakaran sa Privacy',
     manageLabel: 'Mga Kagustuhan sa Cookie',
   },
+  cs: {
+    title: 'Soubory cookie na tomto webu',
+    message:
+      'Na tomto webu používáme volitelné soubory cookie ke zjištění regionů návštěvníků a počtu stažení. Desktopová aplikace Aegis zůstává 100% offline bez sledování.',
+    accept: 'Přijmout',
+    decline: 'Odmítnout',
+    privacyLink: 'Ochrana soukromí',
+    manageLabel: 'Předvolby cookie',
+  },
+  hu: {
+    title: 'Sütik ezen a weboldalon',
+    message:
+      'Ezen a weboldalon opcionális sütiket használunk a látogatói régiók és a letöltések számának megismeréséhez. Az Aegis asztali alkalmazás 100%-ban offline marad, követés nélkül.',
+    accept: 'Elfogadás',
+    decline: 'Elutasítás',
+    privacyLink: 'Adatvédelem',
+    manageLabel: 'Sütibeállítások',
+  },
+  et: {
+    title: 'Küpsised sellel veebilehel',
+    message:
+      'Kasutame sellel veebilehel valikulisi küpsiseid külastajate piirkondade ja allalaadimiste arvu mõistmiseks. Aegise töölauarakendus jääb 100% võrguühenduseta ja jälgimisvabaks.',
+    accept: 'Nõustu',
+    decline: 'Keeldu',
+    privacyLink: 'Privaatsuspoliitika',
+    manageLabel: 'Küpsiste eelistused',
+  },
+  bg: {
+    title: 'Бисквитки на този уебсайт',
+    message:
+      'Използваме незадължителни бисквитки на сайта, за да отчитаме регионите на посещение и броя изтегляния. Настолното приложение Aegis остава 100% офлайн без проследяване.',
+    accept: 'Приеми',
+    decline: 'Откажи',
+    privacyLink: 'Поверителност',
+    manageLabel: 'Настройки на бисквитките',
+  },
+  th: {
+    title: 'คุกกี้บนเว็บไซต์นี้',
+    message:
+      'เราใช้คุกกี้เสริมบนเว็บไซต์นี้เพื่อดูภูมิภาคของผู้เข้าชมและจำนวนการดาวน์โหลด แอปเดสก์ท็อป Aegis ยังคงทำงานแบบออฟไลน์ 100% โดยไม่มีการติดตามใดๆ',
+    accept: 'ยอมรับ',
+    decline: 'ปฏิเสธ',
+    privacyLink: 'นโยบายความเป็นส่วนตัว',
+    manageLabel: 'การตั้งค่าคุกกี้',
+  },
+  vi: {
+    title: 'Cookie trên trang web này',
+    message:
+      'Chúng tôi sử dụng cookie tùy chọn trên trang web này để thống kê khu vực truy cập và lượt tải xuống. Ứng dụng máy tính Aegis vẫn hoạt động 100% ngoại tuyến và không theo dõi.',
+    accept: 'Chấp nhận',
+    decline: 'Từ chối',
+    privacyLink: 'Quyền riêng tư',
+    manageLabel: 'Tùy chọn Cookie',
+  },
+  sr: {
+    title: 'Колачићи на овом сајту',
+    message:
+      'Користимо опционе колачиће на овом сајту ради увида у регионе посетилаца и број преузимања. Десктоп апликација Aegis остаје 100% ван мреже без праћења.',
+    accept: 'Прихвати',
+    decline: 'Одбиј',
+    privacyLink: 'Политика приватности',
+    manageLabel: 'Подешавања колачића',
+  },
+  bs: {
+    title: 'Kolačići na ovoj stranici',
+    message:
+      'Koristimo opcione kolačiće na ovoj stranici za uvid u regije posjetilaca i broj preuzimanja. Desktop aplikacija Aegis ostaje 100% offline bez praćenja.',
+    accept: 'Prihvati',
+    decline: 'Odbij',
+    privacyLink: 'Politika privatnosti',
+    manageLabel: 'Postavke kolačića',
+  },
+  hr: {
+    title: 'Kolačići na ovoj stranici',
+    message:
+      'Koristimo neobavezne kolačiće na ovoj stranici za uvid u regije posjetitelja i broj preuzimanja. Aplikacija Aegis za računalo ostaje 100% izvan mreže bez praćenja.',
+    accept: 'Prihvati',
+    decline: 'Odbij',
+    privacyLink: 'Pravila privatnosti',
+    manageLabel: 'Postavke kolačića',
+  },
+  ro: {
+    title: 'Cookie-uri pe acest site',
+    message:
+      'Folosim cookie-uri opționale pe acest site pentru a înțelege regiunile vizitatorilor și numărul de descărcări. Aplicația desktop Aegis rămâne 100% offline și fără urmărire.',
+    accept: 'Acceptă',
+    decline: 'Refuză',
+    privacyLink: 'Confidențialitate',
+    manageLabel: 'Preferințe cookie',
+  },
+  az: {
+    title: 'Bu saytda kukilər',
+    message:
+      'Bu veb saytda ziyarətçi bölgələrini və yükləmə saylarını anlamaq üçün isteğe bağlı kukilərdən istifadə edirik. Aegis masaüstü tətbiqi 100% oflayn və izləməsiz qalır.',
+    accept: 'Qəbul et',
+    decline: 'Rədd et',
+    privacyLink: 'Məxfilik Siyasəti',
+    manageLabel: 'Kuki seçimləri',
+  },
+  sw: {
+    title: 'Vidakuzi kwenye tovuti hii',
+    message:
+      'Tunatumia vidakuzi vya hiari kwenye tovuti hii kuelewa maeneo ya wageni na idadi ya upakuaji. Programu ya kompyuta ya Aegis inabaki 100% bila intaneti na bila ufuatiliaji.',
+    accept: 'Kubali',
+    decline: 'Kataa',
+    privacyLink: 'Sera ya Faragha',
+    manageLabel: 'Mapendeleo ya Vidakuzi',
+  },
 };
 
 export function getCookieCopy(lang: string): CookieCopy {

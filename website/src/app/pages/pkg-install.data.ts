@@ -158,6 +158,78 @@ export const PKG_INSTALL_BY_LANG: Record<string, PkgInstallCopy> = {
     copy: 'Kopyahin',
     copied: 'Nakopya',
   },
+  cs: {
+    heading: 'Instalace přes správce balíčků',
+    subtitle: 'Dáváte přednost terminálu? Nainstalujte a aktualizujte Aegis Vault přímo přes správce balíčků vašeho systému.',
+    copy: 'Kopírovat',
+    copied: 'Zkopírováno',
+  },
+  hu: {
+    heading: 'Telepítés csomagkezelővel',
+    subtitle: 'Inkább a terminált választod? Telepítsd és frissítsd az Aegis Vaultot közvetlenül a rendszered csomagkezelőjéből.',
+    copy: 'Másolás',
+    copied: 'Másolva',
+  },
+  et: {
+    heading: 'Paigaldamine paketihalduriga',
+    subtitle: 'Eelistad terminali? Paigalda ja uuenda Aegis Vaulti otse oma süsteemi paketihaldurist.',
+    copy: 'Kopeeri',
+    copied: 'Kopeeritud',
+  },
+  bg: {
+    heading: 'Инсталиране чрез пакетен мениджър',
+    subtitle: 'Предпочитате терминала? Инсталирайте и обновявайте Aegis Vault директно от системния пакетен мениджър.',
+    copy: 'Копирай',
+    copied: 'Копирано',
+  },
+  th: {
+    heading: 'ติดตั้งผ่านตัวจัดการแพ็กเกจ',
+    subtitle: 'ชอบใช้เทอร์มินัลใช่ไหม? ติดตั้งและอัปเดต Aegis Vault โดยตรงจากตัวจัดการแพ็กเกจของระบบคุณ',
+    copy: 'คัดลอก',
+    copied: 'คัดลอกแล้ว',
+  },
+  vi: {
+    heading: 'Cài đặt qua trình quản lý gói',
+    subtitle: 'Thích dùng dòng lệnh? Cài đặt và cập nhật Aegis Vault trực tiếp từ trình quản lý gói của hệ thống.',
+    copy: 'Sao chép',
+    copied: 'Đã sao chép',
+  },
+  sr: {
+    heading: 'Инсталација преко менаџера пакета',
+    subtitle: 'Више волите терминал? Инсталирајте и ажурирајте Aegis Vault директно из системског менаџера пакета.',
+    copy: 'Копирај',
+    copied: 'Копирано',
+  },
+  bs: {
+    heading: 'Instalacija putem upravitelja paketa',
+    subtitle: 'Više volite terminal? Instalirajte i ažurirajte Aegis Vault direktno iz sistemskog upravitelja paketa.',
+    copy: 'Kopiraj',
+    copied: 'Kopirano',
+  },
+  hr: {
+    heading: 'Instalacija putem upravitelja paketa',
+    subtitle: 'Više volite terminal? Instalirajte i ažurirajte Aegis Vault izravno iz upravitelja paketa vašeg sustava.',
+    copy: 'Kopiraj',
+    copied: 'Kopirano',
+  },
+  ro: {
+    heading: 'Instalare prin managerul de pachete',
+    subtitle: 'Preferi terminalul? Instalează și actualizează Aegis Vault direct din managerul de pachete al sistemului.',
+    copy: 'Copiază',
+    copied: 'Copiat',
+  },
+  az: {
+    heading: 'Paket meneceri ilə quraşdır',
+    subtitle: 'Terminala üstünlük verirsiniz? Aegis Vault-u birbaşa sisteminizin paket menecerindən quraşdırın və yeniləyin.',
+    copy: 'Kopyala',
+    copied: 'Kopyalandı',
+  },
+  sw: {
+    heading: 'Sakinisha kupitia kidhibiti vifurushi',
+    subtitle: 'Unapendelea terminal? Sakinisha na usasishe Aegis Vault moja kwa moja kutoka kidhibiti vifurushi cha mfumo wako.',
+    copy: 'Nakili',
+    copied: 'Imenakiliwa',
+  },
 };
 
 export function getPkgInstallCopy(lang: string): PkgInstallCopy {

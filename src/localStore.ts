@@ -51,6 +51,31 @@ export interface LocalVaultFile {
   updatedAt: number;
 }
 
+const ERROR_CODE_TO_I18N: Record<string, string> = {
+  ERR_INVALID_EMAIL: 'err_invalid_email',
+  ERR_PASS_SHORT: 'err_pass_short',
+  ERR_EMAIL_EXISTS: 'err_email_exists',
+  ERR_ACCOUNT_NOT_FOUND: 'err_account_not_found',
+  ERR_WRONG_PROFILE_PASS: 'err_wrong_profile_pass',
+  ERR_EMAIL_IN_USE: 'err_email_in_use',
+  ERR_VAULT_NOT_FOUND: 'err_vault_not_found',
+  ERR_WRONG_VAULT_PASS: 'err_wrong_vault_pass',
+  INVALID_CREDENTIAL: 'login_err_invalid',
+  NO_RECOVERY_KEY: 'rec_err_not_set',
+  INVALID_RECOVERY_KEY: 'rec_err_invalid',
+};
+
+export function getLocalizedStoreError(
+  err: unknown,
+  t: (key: string) => string,
+  fallbackKey: string
+): string {
+  const msg = err instanceof Error ? err.message : String(err || '');
+  const mappedKey = ERROR_CODE_TO_I18N[msg];
+  if (mappedKey) return t(mappedKey);
+  return msg || t(fallbackKey);
+}
+
 const ACCOUNTS_FILE = 'accounts.json';
 const SESSION_KEY = 'aegis_active_account_id';
 const KEY_CHECK_SENTINEL = 'AEGIS_KEY_VALID_V2';
@@ -132,15 +157,15 @@ export async function registerLocalAccount(
 ): Promise<LocalAccount> {
   const email = emailInput.trim().toLowerCase();
   if (!email || !email.includes('@')) {
-    throw new Error('Geçerli bir e-posta adresi girin.');
+    throw new Error('ERR_INVALID_EMAIL');
   }
   if (password.length < 6) {
-    throw new Error('Hesap şifresi en az 6 karakter olmalıdır.');
+    throw new Error('ERR_PASS_SHORT');
   }
 
   const accounts = await readAccounts();
   if (accounts.some((a) => a.email === email)) {
-    throw new Error('Bu e-posta adresiyle kayıtlı yerel bir hesap zaten var.');
+    throw new Error('ERR_EMAIL_EXISTS');
   }
 
   const { hash, salt } = await hashPassword(password);
@@ -325,7 +350,7 @@ export async function recoverMasterPasswordWithRecoveryKey(
   newMasterPassword: string
 ): Promise<{ newKey: CryptoKey; updatedVault: LocalVaultFile }> {
   if (newMasterPassword.length < 6) {
-    throw new Error('Yeni Ana Şifre en az 6 karakter olmalıdır.');
+    throw new Error('ERR_PASS_SHORT');
   }
 
   const vault = await readVaultFile(accountId);
@@ -395,7 +420,7 @@ export async function resetLocalAccountPasswordWithRecoveryKey(
 ): Promise<LocalAccount> {
   const email = emailInput.trim().toLowerCase();
   if (newAccountPassword.length < 6) {
-    throw new Error('Yeni hesap şifresi en az 6 karakter olmalıdır.');
+    throw new Error('ERR_PASS_SHORT');
   }
 
   const accounts = await readAccounts();
@@ -442,18 +467,18 @@ export async function changeLocalAccountEmail(
 ): Promise<LocalAccount> {
   const newEmail = newEmailInput.trim().toLowerCase();
   if (!newEmail || !newEmail.includes('@')) {
-    throw new Error('Geçerli bir e-posta adresi girin.');
+    throw new Error('ERR_INVALID_EMAIL');
   }
 
   const accounts = await readAccounts();
   const current = accounts.find((a) => a.id === accountId);
-  if (!current) throw new Error('Hesap bulunamadı.');
+  if (!current) throw new Error('ERR_ACCOUNT_NOT_FOUND');
 
   const valid = await verifyPassword(currentAccountPassword, current.passwordHash, current.passwordSalt);
-  if (!valid) throw new Error('Mevcut hesap şifresi yanlış.');
+  if (!valid) throw new Error('ERR_WRONG_PROFILE_PASS');
 
   if (accounts.some((a) => a.id !== accountId && a.email === newEmail)) {
-    throw new Error('Bu e-posta adresi başka bir yerel hesapta zaten kullanılıyor.');
+    throw new Error('ERR_EMAIL_IN_USE');
   }
 
   const updatedAccount: LocalAccount = { ...current, email: newEmail };
@@ -467,15 +492,15 @@ export async function changeLocalAccountPassword(
   newPassword: string
 ): Promise<void> {
   if (newPassword.length < 6) {
-    throw new Error('Yeni hesap şifresi en az 6 karakter olmalıdır.');
+    throw new Error('ERR_PASS_SHORT');
   }
 
   const accounts = await readAccounts();
   const current = accounts.find((a) => a.id === accountId);
-  if (!current) throw new Error('Hesap bulunamadı.');
+  if (!current) throw new Error('ERR_ACCOUNT_NOT_FOUND');
 
   const valid = await verifyPassword(currentPassword, current.passwordHash, current.passwordSalt);
-  if (!valid) throw new Error('Mevcut hesap şifresi yanlış.');
+  if (!valid) throw new Error('ERR_WRONG_PROFILE_PASS');
 
   const { hash, salt } = await hashPassword(newPassword);
   const updated = accounts.map((a) =>
@@ -489,7 +514,7 @@ export async function regenerateRecoveryKeyForVault(
   currentVaultPassword: string
 ): Promise<string> {
   const vault = await readVaultFile(accountId);
-  if (!vault) throw new Error('Kasa dosyası bulunamadı.');
+  if (!vault) throw new Error('ERR_VAULT_NOT_FOUND');
 
   const salt = deriveSaltForAccountId(accountId);
   const currentKey = await deriveKeyFromMasterPassword(currentVaultPassword, salt, true);
@@ -498,10 +523,10 @@ export async function regenerateRecoveryKeyForVault(
     try {
       const check = await decryptData(vault.keyCheck.ciphertext, vault.keyCheck.iv, currentKey);
       if (check !== KEY_CHECK_SENTINEL) {
-        throw new Error('INVALID_VAULT_PASSWORD');
+        throw new Error('ERR_WRONG_VAULT_PASS');
       }
     } catch {
-      throw new Error('Mevcut Kasa Şifresi yanlış.');
+      throw new Error('ERR_WRONG_VAULT_PASS');
     }
   }
 
@@ -528,11 +553,11 @@ export async function changeLocalMasterPassword(
   newMasterPassword: string
 ): Promise<{ newKey: CryptoKey; updatedVault: LocalVaultFile; newRecoveryKey: string }> {
   if (newMasterPassword.length < 6) {
-    throw new Error('Yeni Kasa Şifresi en az 6 karakter olmalıdır.');
+    throw new Error('ERR_PASS_SHORT');
   }
 
   const vault = await readVaultFile(accountId);
-  if (!vault) throw new Error('Kasa dosyası bulunamadı.');
+  if (!vault) throw new Error('ERR_VAULT_NOT_FOUND');
 
   const salt = deriveSaltForAccountId(accountId);
   const oldKey = await deriveKeyFromMasterPassword(currentMasterPassword, salt);
@@ -541,10 +566,10 @@ export async function changeLocalMasterPassword(
     try {
       const check = await decryptData(vault.keyCheck.ciphertext, vault.keyCheck.iv, oldKey);
       if (check !== KEY_CHECK_SENTINEL) {
-        throw new Error('INVALID_MASTER');
+        throw new Error('ERR_WRONG_VAULT_PASS');
       }
     } catch {
-      throw new Error('Mevcut Kasa Şifresi yanlış.');
+      throw new Error('ERR_WRONG_VAULT_PASS');
     }
   }
 
@@ -605,10 +630,10 @@ export async function deleteLocalAccount(
 ): Promise<void> {
   const accounts = await readAccounts();
   const current = accounts.find((a) => a.id === accountId);
-  if (!current) throw new Error('Hesap bulunamadı.');
+  if (!current) throw new Error('ERR_ACCOUNT_NOT_FOUND');
 
   const valid = await verifyPassword(currentAccountPassword, current.passwordHash, current.passwordSalt);
-  if (!valid) throw new Error('Hesap şifresi yanlış. Silme işlemi iptal edildi.');
+  if (!valid) throw new Error('ERR_WRONG_PROFILE_PASS');
 
   const remaining = accounts.filter((a) => a.id !== accountId);
   await writeAccounts(remaining);

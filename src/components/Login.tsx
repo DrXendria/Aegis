@@ -41,6 +41,7 @@ const safeBiometricAuthenticate = async (reason: string) => {
 import { deriveKeyFromMasterPassword } from '../crypto';
 import {
   getActiveAccount,
+  getLocalizedStoreError,
   readVaultFile,
   recoverMasterPasswordWithRecoveryKey,
   registerLocalAccount,
@@ -57,7 +58,6 @@ interface LoginProps {
 
 const Login: React.FC<LoginProps> = ({ onUnlock }) => {
   const { t, i18n } = useTranslation();
-  const isTr = i18n.language?.toLowerCase().startsWith('tr');
 
   const [isRegistering, setIsRegistering] = useState(false);
   const [email, setEmail] = useState('');
@@ -158,11 +158,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
       setActiveAccount(account);
       setAuthPassword('');
     } catch (err: any) {
-      if (err?.message === 'INVALID_CREDENTIAL') {
-        setError(t("login_err_invalid"));
-      } else {
-        setError(err?.message || t("login_err_fail"));
-      }
+      setError(getLocalizedStoreError(err, t, 'login_err_fail'));
       tryHaptic(() => safeNotificationFeedback('error'));
     } finally {
       setIsLoading(false);
@@ -172,7 +168,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
   const handleAccountRecovery = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !recoveryKeyInput || !newPasswordInput) {
-      setError(isTr ? 'Tüm alanları doldurun.' : 'Please fill in all fields.');
+      setError(t('rec_err_fill_all'));
       return;
     }
     setIsLoading(true);
@@ -188,17 +184,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
       setRecoveryKeyInput('');
       setNewPasswordInput('');
     } catch (err: any) {
-      if (err?.message === 'INVALID_RECOVERY_KEY') {
-        setError(isTr ? 'Kurtarma anahtarı geçersiz.' : 'Invalid Recovery Key.');
-      } else if (err?.message === 'NO_RECOVERY_KEY') {
-        setError(
-          isTr
-            ? 'Bu hesap için kayıtlı bir kurtarma anahtarı bulunamadı.'
-            : 'No Recovery Key is configured for this account.'
-        );
-      } else {
-        setError(err?.message || (isTr ? 'Kurtarma başarısız.' : 'Recovery failed.'));
-      }
+      setError(getLocalizedStoreError(err, t, 'rec_err_failed'));
       tryHaptic(() => safeNotificationFeedback('error'));
     } finally {
       setIsLoading(false);
@@ -209,7 +195,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
     e.preventDefault();
     if (!activeAccount) return;
     if (!recoveryKeyInput || !newPasswordInput) {
-      setError(isTr ? 'Kurtarma anahtarı ve yeni Kasa Şifresini girin.' : 'Enter your Recovery Key and a new Vault Password.');
+      setError(t('rec_err_fill_vault'));
       return;
     }
     setIsLoading(true);
@@ -228,17 +214,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
       setNewPasswordInput('');
       onUnlock(newKey, activeAccount);
     } catch (err: any) {
-      if (err?.message === 'INVALID_RECOVERY_KEY') {
-        setError(isTr ? 'Kurtarma anahtarı geçersiz.' : 'Invalid Recovery Key.');
-      } else if (err?.message === 'NO_RECOVERY_KEY') {
-        setError(
-          isTr
-            ? 'Bu kasa için kurtarma anahtarı tanımlanmamış.'
-            : 'No Recovery Key is configured for this vault.'
-        );
-      } else {
-        setError(err?.message || (isTr ? 'Kasa kurtarılamadı.' : 'Could not recover vault.'));
-      }
+      setError(getLocalizedStoreError(err, t, 'rec_err_failed'));
       tryHaptic(() => safeNotificationFeedback('error'));
     } finally {
       setIsLoading(false);
@@ -388,12 +364,10 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
               <KeyRound size={34} style={{ color: '#34d399' }} strokeWidth={1.7} />
             </div>
             <h2 className="elite-gradient-text" style={{ fontSize: '23px', fontWeight: 600, textAlign: 'center', marginBottom: '8px' }}>
-              {isTr ? 'Kurtarma Anahtarını Kaydet' : 'Save Your Recovery Key'}
+              {t('rec_save_title')}
             </h2>
             <p style={{ color: 'var(--text-secondary)', fontSize: '13.5px', textAlign: 'center', lineHeight: '1.55' }}>
-              {isTr
-                ? 'Profil veya Kasa şifreni unutursan kasanı yalnızca bu anahtarla kurtarabilirsin. %100 yerel üretildi, hiçbir sunucuya gönderilmez ve bir daha gösterilmez.'
-                : 'If you ever forget your Profile or Vault Password, this key is the only way to recover your vault. Generated 100% offline—never sent anywhere and shown only once.'}
+              {t('rec_save_desc')}
             </p>
           </div>
 
@@ -423,11 +397,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
               style={{ padding: '11px', fontSize: '13px', borderRadius: '11px' }}
             >
               {recoveryCopied ? <Check size={15} /> : <Copy size={15} />}
-              <span>
-                {recoveryCopied
-                  ? (isTr ? 'Kopyalandı' : 'Copied')
-                  : (isTr ? 'Kopyala' : 'Copy Key')}
-              </span>
+              <span>{recoveryCopied ? t('rec_copied_btn') : t('rec_copy_btn')}</span>
             </button>
             <button
               type="button"
@@ -436,7 +406,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
               style={{ padding: '11px', fontSize: '13px', borderRadius: '11px' }}
             >
               <Download size={15} />
-              <span>{isTr ? 'Acil Durum Kartı (.txt)' : 'Emergency Kit (.txt)'}</span>
+              <span>{t('rec_download_kit')}</span>
             </button>
           </div>
 
@@ -459,11 +429,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
               onChange={(e) => setRecoveryConfirmed(e.target.checked)}
               style={{ accentColor: '#34d399', width: '16px', height: '16px', cursor: 'pointer' }}
             />
-            <span>
-              {isTr
-                ? 'Kurtarma anahtarımı güvenli bir yere kaydettim.'
-                : 'I have saved my Recovery Key in a safe place.'}
-            </span>
+            <span>{t('rec_confirm_check')}</span>
           </label>
 
           <button
@@ -482,7 +448,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
               cursor: recoveryConfirmed ? 'pointer' : 'not-allowed',
             }}
           >
-            <span>{isTr ? 'Kasaya Devam Et' : 'Continue to Vault'}</span>
+            <span>{t('rec_continue')}</span>
             <ChevronRight size={18} opacity={0.8} />
           </button>
         </div>
@@ -535,7 +501,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
                     type="text"
                     className="neon-input"
                     style={{ padding: '15px 16px 15px 44px', borderRadius: '14px', fontFamily: 'monospace', fontSize: '13px' }}
-                    placeholder={isTr ? 'Kurtarma Anahtarı (AEGIS-...)' : 'Recovery Key (AEGIS-...)'}
+                    placeholder={t('rec_input_placeholder')}
                     value={recoveryKeyInput}
                     onChange={(e) => setRecoveryKeyInput(e.target.value)}
                   />
@@ -546,7 +512,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
                     type={showNewPassword ? 'text' : 'password'}
                     className="neon-input"
                     style={{ padding: '15px 44px 15px 44px', borderRadius: '14px' }}
-                    placeholder={isTr ? 'Yeni Profil Şifresi (en az 6 karakter)' : 'New Profile Password (min 6 chars)'}
+                    placeholder={t('rec_new_profile_pass')}
                     value={newPasswordInput}
                     onChange={(e) => setNewPasswordInput(e.target.value)}
                   />
@@ -570,7 +536,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
                 disabled={isLoading}
                 style={{ padding: '15px', fontSize: '14.5px', borderRadius: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
               >
-                <span>{isLoading ? '...' : (isTr ? 'Profil Şifresini Sıfırla' : 'Reset Profile Password')}</span>
+                <span>{isLoading ? '...' : t('rec_reset_profile_btn')}</span>
                 <ChevronRight size={18} opacity={0.7} />
               </button>
               <button
@@ -580,7 +546,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
                 style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', fontSize: '13px', cursor: 'pointer', padding: '8px' }}
               >
                 <ArrowLeft size={14} />
-                <span>{isTr ? 'Giriş ekranına dön' : 'Back to sign in'}</span>
+                <span>{t('rec_back_signin')}</span>
               </button>
             </form>
           ) : (
@@ -611,11 +577,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
                     color: 'var(--text-secondary)',
                   }}>
                     <CheckCircle2 size={15} style={{ color: '#34d399', flexShrink: 0 }} />
-                    <span>
-                      {isTr
-                        ? '%100 yerel — bu e-posta hiçbir sunucuya gönderilmez, doğrulama kodu gerekmez. Kasa kurulumunda çevrimdışı Kurtarma Anahtarı verilir.'
-                        : '100% local — never sent to any server, no email verification needed. An offline Recovery Key is generated when you create your vault.'}
-                    </span>
+                    <span>{t('reg_local_notice')}</span>
                   </div>
                 )}
                 <div style={{ position: 'relative' }}>
@@ -668,7 +630,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
                   className="w-full"
                   style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', fontSize: '12.5px', cursor: 'pointer', padding: '4px', opacity: 0.85 }}
                 >
-                  {isTr ? 'Profil şifreni mi unuttun? Kurtarma Anahtarı kullan' : 'Forgot Profile Password? Use Recovery Key'}
+                  {t('rec_forgot_profile')}
                 </button>
               )}
             </form>
@@ -686,7 +648,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
                   type="text"
                   className="neon-input"
                   style={{ padding: '15px 16px 15px 44px', borderRadius: '14px', fontFamily: 'monospace', fontSize: '13px' }}
-                  placeholder={isTr ? 'Kurtarma Anahtarı (AEGIS-...)' : 'Recovery Key (AEGIS-...)'}
+                  placeholder={t('rec_input_placeholder')}
                   value={recoveryKeyInput}
                   onChange={(e) => setRecoveryKeyInput(e.target.value)}
                   autoFocus
@@ -698,7 +660,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
                   type={showNewPassword ? 'text' : 'password'}
                   className="neon-input"
                   style={{ padding: '15px 44px 15px 44px', borderRadius: '14px' }}
-                  placeholder={isTr ? 'Yeni Kasa Şifresi (en az 6 karakter)' : 'New Vault Password (min 6 chars)'}
+                  placeholder={t('rec_new_vault_pass')}
                   value={newPasswordInput}
                   onChange={(e) => setNewPasswordInput(e.target.value)}
                 />
@@ -718,7 +680,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
               disabled={isLoading}
               style={{ padding: '15px', fontSize: '14.5px', borderRadius: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
             >
-              <span>{isLoading ? '...' : (isTr ? 'Kasayı Kurtar ve Aç' : 'Recover & Unlock Vault')}</span>
+              <span>{isLoading ? '...' : t('rec_reset_vault_btn')}</span>
               <KeyRound size={18} opacity={0.8} />
             </button>
             <button
@@ -728,7 +690,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
               style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', fontSize: '13px', cursor: 'pointer', padding: '8px' }}
             >
               <ArrowLeft size={14} />
-              <span>{isTr ? 'Kasa Şifresi ekranına dön' : 'Back to Vault Password'}</span>
+              <span>{t('rec_back_vault')}</span>
             </button>
           </form>
         ) : (
@@ -785,7 +747,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
                 className="w-full"
                 style={{ background: 'transparent', border: 'none', color: '#34d399', fontSize: '13px', cursor: 'pointer', padding: '6px' }}
               >
-                {isTr ? 'Kasa şifreni mi unuttun? Kurtarma Anahtarı ile aç' : 'Forgot Vault Password? Recover with Recovery Key'}
+                {t('rec_forgot_vault')}
               </button>
             )}
             <button

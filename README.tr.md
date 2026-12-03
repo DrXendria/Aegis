@@ -145,8 +145,8 @@ sequenceDiagram
 - **Tam Hesap & Kasa Yönetimi:** E-posta değiştirme, 1. katman hesap şifresi değiştirme, 2. katman Ana Şifre değiştirme (atomik yeniden şifreleme ile) ve yerel hesabı/kasayı kalıcı silme.
 - **Tek Tıkla Geçiş:** Google Chrome (`.csv`), Bitwarden (`.csv` / `.json`), LastPass (`.csv`) ve önceki Aegis v2 şifreli yedeklerinden (`.json`) doğrudan içe aktarma.
 - **Şifre Sağlığı:** Dahili kriptografik şifre üretici ve 90+ gündür yenilenmeyen şifreler için otomatik hatırlatma.
-- **Kartlar, Notlar & Abonelikler:** Maskeli kart bilgileri, şifreli notlar ve dil bazlı sıralanan 22 para biriminde net toplamlı abonelik takibi.
-- **25 Dil Desteği:** Kalıcı dil seçimi ve sağdan sola (RTL) desteği ile tam yerelleştirme.
+- **Kartlar, Notlar & Abonelikler:** Maskeli kart bilgileri, şifreli notlar ve dil bazlı sıralanan 32 çevrimdışı para biriminde net toplamlı abonelik takibi.
+- **37 Dil Desteği:** Kalıcı dil seçimi ve sağdan sola (RTL) desteği ile tam yerelleştirme.
 
 ---
 
@@ -159,6 +159,9 @@ sequenceDiagram
 | 한국어 (`ko`) | 日本語 (`ja`) | العربية (`ar`) | فارسی (`fa`) | Ελληνικά (`el`) |
 | עברית (`he`) | Dansk (`da`) | Norsk (`no`) | Svenska (`sv`) | Suomi (`fi`) |
 | Nederlands (`nl`) | Polski (`pl`) | Bahasa Indonesia (`id`) | Українська (`uk`) | Filipino (`fil`) |
+| Čeština (`cs`) | Magyar (`hu`) | Eesti (`et`) | Български (`bg`) | ไทย (`th`) |
+| Tiếng Việt (`vi`) | Српски (`sr`) | Bosanski (`bs`) | Hrvatski (`hr`) | Română (`ro`) |
+| Azərbaycanca (`az`) | Kiswahili (`sw`) | | | |
 
 ---
 
@@ -190,9 +193,9 @@ npm run tauri build
 | %100 Yerel / Çevrimdışı | Evet | Hayır | Sadece Self-Host | Hayır |
 | PBKDF2 Turu | `600.000` | `650.000` | `600.000` | `100.100` |
 | Otomatik Yerel Yedek | Dahili (14g) | Hayır | Hayır | Hayır |
-| Abonelik Takibi | Dahili (22 kur) | Hayır | Hayır | Hayır |
+| Abonelik Takibi | Dahili (32 kur) | Hayır | Hayır | Hayır |
 | Açık Kaynak | GPL-3.0 | Hayır | GPL-3.0 | Hayır |
-| Dil Desteği | 25 | 12 | 16 | 8 |
+| Dil Desteği | 37 | 12 | 16 | 8 |
 | Fiyat | Ücretsiz | \$35.88 / yıl | \$10.00 / yıl | \$36.00 / yıl |
 
 ---

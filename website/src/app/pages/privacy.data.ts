@@ -255,6 +255,114 @@ export const PRIVACY_BY_LANG: Record<string, PrivacyContent> = {
       { heading: '4. Makipag-ugnayan', body: 'Para sa mga tanong sa privacy o seguridad, magbukas ng issue sa github.com/DrXendria/Aegis.' },
     ],
   },
+  cs: {
+    updated: 'Poslední aktualizace: listopad 2026',
+    sections: [
+      { heading: '1. Desktopová aplikace', body: 'Aegis Vault běží 100% lokálně na vašem zařízení. Neprovozujeme žádnou cloudovou databázi, nesbíráme analytiku a nemáme přístup k vašim heslům ani Hlavnímu heslu.' },
+      { heading: '2. Web a online nástroje', body: 'Generátor hesel běží výhradně ve vašem prohlížeči. Vygenerovaná hesla se nikdy neukládají ani neodesílají na žádný server.' },
+      { heading: '3. Reklamy a soubory cookie', body: 'Stránky s průvodci a nástroji mohou zobrazovat reklamy třetích stran na podporu open-source vývoje. Poskytovatelé reklam mohou používat soubory cookie podle vlastních zásad.' },
+      { heading: '4. Kontakt', body: 'V případě dotazů ohledně soukromí nebo bezpečnostních hlášení otevřete issue na github.com/DrXendria/Aegis.' },
+    ],
+  },
+  hu: {
+    updated: 'Utolsó frissítés: 2026. november',
+    sections: [
+      { heading: '1. Asztali alkalmazás', body: 'Az Aegis Vault 100%-ban helyben fut az eszközödön. Nem üzemeltetünk felhőadatbázist, nem gyűjtünk analitikát, és nincs hozzáférésünk a jelszavaidhoz vagy a Mesterjelszavadhoz.' },
+      { heading: '2. Weboldal és online eszközök', body: 'A Jelszógenerátor kizárólag a böngésződben fut. A létrehozott jelszavak soha nem kerülnek naplózásra vagy szerverre továbbításra.' },
+      { heading: '3. Hirdetések és sütik', body: 'Az útmutató- és eszközoldalak harmadik féltől származó hirdetéseket jeleníthetnek meg a nyílt forráskódú fejlesztés támogatására.' },
+      { heading: '4. Kapcsolat', body: 'Adatvédelmi kérdések vagy biztonsági bejelentések esetén nyiss egy issue-t a github.com/DrXendria/Aegis oldalon.' },
+    ],
+  },
+  et: {
+    updated: 'Viimati uuendatud: november 2026',
+    sections: [
+      { heading: '1. Töölauarakendus', body: 'Aegis Vault töötab 100% kohalikult sinu seadmes. Me ei halda pilveandmebaasi, ei kogu analüütikat ega pääse ligi sinu paroolidele ega peaparoolile.' },
+      { heading: '2. Veebileht ja tööriistad', body: 'Parooligeneraator töötab ainult sinu brauseris. Loodud paroole ei logita ega saadeta kunagi ühtegi serverisse.' },
+      { heading: '3. Reklaamid ja küpsised', body: 'Juhendi- ja tööriistalehed võivad avatud lähtekoodiga arenduse toetamiseks kuvada kolmandate osapoolte reklaame.' },
+      { heading: '4. Kontakt', body: 'Privaatsusküsimuste või turvateadete korral ava issue aadressil github.com/DrXendria/Aegis.' },
+    ],
+  },
+  bg: {
+    updated: 'Последна актуализация: ноември 2026',
+    sections: [
+      { heading: '1. Настолно приложение', body: 'Aegis Vault работи 100% локално на вашето устройство. Не поддържаме облачна база данни, не събираме аналитика и нямаме достъп до вашите пароли или Главна парола.' },
+      { heading: '2. Уебсайт и онлайн инструменти', body: 'Генераторът на пароли работи единствено във вашия браузър. Генерираните пароли никога не се записват и не се изпращат към сървър.' },
+      { heading: '3. Реклами и бисквитки', body: 'Страниците с ръководства и инструменти може да показват реклами от трети страни в подкрепа на разработката с отворен код.' },
+      { heading: '4. Контакт', body: 'За въпроси относно поверителността или сигурността отворете issue в github.com/DrXendria/Aegis.' },
+    ],
+  },
+  th: {
+    updated: 'อัปเดตล่าสุด: พฤศจิกายน 2026',
+    sections: [
+      { heading: '1. แอปพลิเคชันเดสก์ท็อป', body: 'Aegis Vault ทำงานบนอุปกรณ์ของคุณ 100% เราไม่ใช้ฐานข้อมูลคลาวด์ ไม่เก็บข้อมูลวิเคราะห์ และไม่สามารถเข้าถึงรหัสผ่านหรือรหัสผ่านหลักของคุณได้' },
+      { heading: '2. เว็บไซต์และเครื่องมือออนไลน์', body: 'เครื่องมือสร้างรหัสผ่านทำงานภายในเบราว์เซอร์ของคุณเท่านั้น รหัสผ่านที่สร้างจะไม่ถูกบันทึกหรือส่งไปยังเซิร์ฟเวอร์ใดๆ' },
+      { heading: '3. โฆษณาและคุกกี้', body: 'หน้าคู่มือและเครื่องมืออาจแสดงโฆษณาจากบุคคลที่สามเพื่อสนับสนุนการพัฒนาโอเพนซอร์สอย่างต่อเนื่อง' },
+      { heading: '4. ติดต่อ', body: 'สำหรับคำถามด้านความเป็นส่วนตัวหรือรายงานความปลอดภัย โปรดเปิด issue ที่ github.com/DrXendria/Aegis' },
+    ],
+  },
+  vi: {
+    updated: 'Cập nhật lần cuối: Tháng 11 năm 2026',
+    sections: [
+      { heading: '1. Ứng dụng máy tính', body: 'Aegis Vault chạy 100% cục bộ trên thiết bị của bạn. Chúng tôi không vận hành cơ sở dữ liệu đám mây, không thu thập phân tích và không có quyền truy cập vào mật khẩu hay Mật khẩu chính của bạn.' },
+      { heading: '2. Trang web & công cụ trực tuyến', body: 'Trình tạo mật khẩu chạy hoàn toàn trong trình duyệt của bạn. Mật khẩu được tạo không bao giờ bị ghi lại hay gửi tới bất kỳ máy chủ nào.' },
+      { heading: '3. Quảng cáo & Cookie', body: 'Các trang hướng dẫn và công cụ có thể hiển thị quảng cáo bên thứ ba để hỗ trợ phát triển mã nguồn mở.' },
+      { heading: '4. Liên hệ', body: 'Với câu hỏi về quyền riêng tư hoặc báo cáo bảo mật, vui lòng mở issue tại github.com/DrXendria/Aegis.' },
+    ],
+  },
+  sr: {
+    updated: 'Последње ажурирање: новембар 2026.',
+    sections: [
+      { heading: '1. Десктоп апликација', body: 'Aegis Vault ради 100% локално на вашем уређају. Не користимо базу у облаку, не прикупљамо аналитику и немамо приступ вашим лозинкама нити Главној лозинки.' },
+      { heading: '2. Веб-сајт и онлајн алати', body: 'Генератор лозинки ради искључиво у вашем прегледачу. Генерисане лозинке се никада не бележе нити шаљу на било који сервер.' },
+      { heading: '3. Огласи и колачићи', body: 'Странице са водичима и алатима могу приказивати огласе трећих страна ради подршке развоју отвореног кода.' },
+      { heading: '4. Контакт', body: 'За питања о приватности или безбедносне пријаве отворите issue на github.com/DrXendria/Aegis.' },
+    ],
+  },
+  bs: {
+    updated: 'Posljednje ažuriranje: novembar 2026.',
+    sections: [
+      { heading: '1. Desktop aplikacija', body: 'Aegis Vault radi 100% lokalno na vašem uređaju. Ne koristimo cloud bazu podataka, ne prikupljamo analitiku i nemamo pristup vašim lozinkama niti Glavnoj lozinci.' },
+      { heading: '2. Web stranica i online alati', body: 'Generator lozinki radi isključivo u vašem pregledniku. Generirane lozinke se nikada ne bilježe niti šalju na bilo koji server.' },
+      { heading: '3. Oglasi i kolačići', body: 'Stranice s vodičima i alatima mogu prikazivati oglase trećih strana radi podrške razvoju otvorenog koda.' },
+      { heading: '4. Kontakt', body: 'Za pitanja o privatnosti ili sigurnosne prijave otvorite issue na github.com/DrXendria/Aegis.' },
+    ],
+  },
+  hr: {
+    updated: 'Posljednje ažuriranje: studeni 2026.',
+    sections: [
+      { heading: '1. Aplikacija za računalo', body: 'Aegis Vault radi 100% lokalno na vašem uređaju. Ne koristimo bazu u oblaku, ne prikupljamo analitiku i nemamo pristup vašim lozinkama niti Glavnoj lozinci.' },
+      { heading: '2. Web stranica i mrežni alati', body: 'Generator lozinki radi isključivo u vašem pregledniku. Generirane lozinke se nikada ne bilježe niti šalju na bilo koji poslužitelj.' },
+      { heading: '3. Oglasi i kolačići', body: 'Stranice s vodičima i alatima mogu prikazivati oglase trećih strana za podršku razvoju otvorenog koda.' },
+      { heading: '4. Kontakt', body: 'Za pitanja o privatnosti ili sigurnosne prijave otvorite issue na github.com/DrXendria/Aegis.' },
+    ],
+  },
+  ro: {
+    updated: 'Ultima actualizare: noiembrie 2026',
+    sections: [
+      { heading: '1. Aplicația desktop', body: 'Aegis Vault rulează 100% local pe dispozitivul tău. Nu operăm o bază de date în cloud, nu colectăm date analitice și nu avem acces la parolele sau Parola ta Principală.' },
+      { heading: '2. Site web și instrumente online', body: 'Generatorul de parole rulează strict în browserul tău. Parolele generate nu sunt niciodată înregistrate sau transmise către vreun server.' },
+      { heading: '3. Publicitate și cookie-uri', body: 'Paginile cu ghiduri și instrumente pot afișa reclame ale terților pentru a susține dezvoltarea open-source.' },
+      { heading: '4. Contact', body: 'Pentru întrebări privind confidențialitatea sau raportări de securitate, deschide un issue pe github.com/DrXendria/Aegis.' },
+    ],
+  },
+  az: {
+    updated: 'Son yenilənmə: Noyabr 2026',
+    sections: [
+      { heading: '1. Masaüstü Tətbiqi', body: 'Aegis Vault cihazınızda 100% yerli olaraq işləyir. Bulud verilənlər bazası işlətmirik, analitika toplamırıq və şifrələrinizə və ya Əsas Şifrənizə çıxışımız yoxdur.' },
+      { heading: '2. Veb Sayt və Onlayn Alətlər', body: 'Şifrə Generatoru tamamilə brauzerinizin daxilində işləyir. Yaradılan şifrələr heç vaxt qeydə alınmır və heç bir serverə göndərilmir.' },
+      { heading: '3. Reklamlar və Kukilər', body: 'Bələdçi və alət səhifələri açıq mənbəli inkişafı dəstəkləmək üçün üçüncü tərəf reklamları göstərə bilər.' },
+      { heading: '4. Əlaqə', body: 'Məxfilik sualları və ya təhlükəsizlik bildirişləri üçün github.com/DrXendria/Aegis ünvanında issue açın.' },
+    ],
+  },
+  sw: {
+    updated: 'Ilisasishwa mwisho: Novemba 2026',
+    sections: [
+      { heading: '1. Programu ya Kompyuta', body: 'Aegis Vault hufanya kazi 100% ndani ya kifaa chako. Hatutumii hifadhidata ya wingu, hatukusanyi takwimu, na hatuna ufikiaji wa nywila zako wala Nenosiri lako Kuu.' },
+      { heading: '2. Tovuti na Zana za Mtandaoni', body: 'Kitengeneza Nenosiri hufanya kazi ndani ya kivinjari chako pekee. Nywila zinazotengenezwa hazihifadhiwi wala kutumwa kwa seva yoyote.' },
+      { heading: '3. Matangazo na Vidakuzi', body: 'Kurasa za miongozo na zana zinaweza kuonyesha matangazo ya wahusika wengine ili kusaidia maendeleo ya chanzo huria.' },
+      { heading: '4. Mawasiliano', body: 'Kwa maswali ya faragha au ripoti za usalama, fungua issue katika github.com/DrXendria/Aegis.' },
+    ],
+  },
 };
 
 export function getPrivacyContent(lang: string): PrivacyContent {

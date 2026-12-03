@@ -278,6 +278,138 @@ export const EXTENSION_GUIDE_BY_LANG: Record<string, SecurityGuide> = {
       'Kapag isinara ang desktop app walang natitirang background process: patuloy itong gumagana sa AES-256-GCM encrypted offline cache at kusang nagsi-sync sa susunod na bukas.',
     ],
   },
+  cs: {
+    slug: 'browser-extension-autofill',
+    title: 'Offline rozšíření prohlížeče: automatické vyplňování, karty a předplatná',
+    summary: 'Jak Aegis vyplňuje přihlášení, ukládá platební karty, rozpoznává předplatná a funguje i při zavřené desktopové aplikaci.',
+    readTime: '3 min',
+    paragraphs: [
+      'Rozšíření Aegis Vault funguje v Opera GX, Chrome, Brave, Edge a Firefox bez cloudových serverů. Po jednorázovém spárování pomocí 32znakového lokálního tokenu komunikuje výhradně přes 127.0.0.1.',
+      'Na přihlašovacích nebo platebních stránkách navrhuje uložené účty a karty přímo pod polem a nabízí uložení nových přihlášení, karet či předplatných i po přesměrováních 2FA.',
+      'Po zavření desktopové aplikace nic neběží na pozadí: lokální offline mezipaměť šifrovaná AES-256-GCM udržuje vyplňování a ukládání aktivní a při příštím spuštění vše synchronizuje do souboru .aegis.',
+    ],
+  },
+  hu: {
+    slug: 'browser-extension-autofill',
+    title: 'Offline böngészőbővítmény: automatikus kitöltés, kártyák és előfizetések',
+    summary: 'Hogyan tölti ki az Aegis a belépéseket, menti a kártyákat és előfizetéseket, és működik tovább az asztali alkalmazás bezárása után is.',
+    readTime: '3 perc',
+    paragraphs: [
+      'Az Aegis Vault bővítmény Opera GX, Chrome, Brave, Edge és Firefox böngészőkben működik felhőszerver nélkül. Egyszeri helyi párosítás után kizárólag a 127.0.0.1 címen kommunikál.',
+      'Bejelentkezési és fizetési oldalakon közvetlenül a mező alatt ajánlja fel a mentett fiókokat és kártyákat, és automatikusan felajánlja az új belépések, kártyák és előfizetések mentését 2FA átirányítások esetén is.',
+      'Az asztali alkalmazás bezárásakor semmi nem marad a háttérben: az AES-256-GCM titkosítású offline gyorsítótár tovább működik, és a következő indításkor szinkronizál a .aegis fájllal.',
+    ],
+  },
+  et: {
+    slug: 'browser-extension-autofill',
+    title: 'Võrguühenduseta brauserilaiendus: automaatne täitmine, kaardid ja tellimused',
+    summary: 'Kuidas Aegis täidab sisselogimisi, salvestab maksekaarte, tuvastab tellimusi ja töötab edasi ka suletud töölauarakendusega.',
+    readTime: '3 min',
+    paragraphs: [
+      'Aegis Vaulti brauserilaiendus töötab Opera GX, Chrome’i, Brave’i, Edge’i ja Firefoxiga ilma pilveserveriteta ning suhtleb pärast ühekordset sidumist ainult aadressil 127.0.0.1.',
+      'Sisselogimis- ja makselehtedel soovitab see salvestatud kontosid ja kaarte otse sisestusvälja all ning pakub uute sisselogimiste, kaartide ja tellimuste salvestamist ka 2FA suunamiste järel.',
+      'Töölauarakenduse sulgemisel ei jää taustale ühtegi protsessi: AES-256-GCM-iga krüpteeritud vahemälu hoiab täitmise ja salvestamise töös ning sünkroonib uued kirjed järgmisel käivitamisel.',
+    ],
+  },
+  bg: {
+    slug: 'browser-extension-autofill',
+    title: 'Офлайн разширение за браузър: автопопълване, карти и абонаменти',
+    summary: 'Как Aegis попълва пароли, запазва карти, разпознава абонаменти и продължава да работи при затворено настолно приложение.',
+    readTime: '3 мин',
+    paragraphs: [
+      'Разширението Aegis Vault работи в Opera GX, Chrome, Brave, Edge и Firefox без облачни сървъри — след еднократно сдвояване комуникира само локално през 127.0.0.1.',
+      'На страници за вход и плащане предлага запазени акаунти и карти точно под полето и автоматично предлага запис на нови пароли, карти и абонаменти дори след 2FA пренасочвания.',
+      'При затваряне на настолното приложение не остават фонови процеси: криптираният с AES-256-GCM офлайн кеш продължава да работи и синхронизира новите записи при следващо стартиране.',
+    ],
+  },
+  th: {
+    slug: 'browser-extension-autofill',
+    title: 'ส่วนขยายเบราว์เซอร์ออฟไลน์: กรอกอัตโนมัติ บัตร และการสมัครสมาชิก',
+    summary: 'วิธีที่ Aegis กรอกข้อมูลเข้าสู่ระบบ บันทึกบัตร ตรวจจับการสมัครสมาชิก และทำงานต่อเนื่องแม้ปิดแอปเดสก์ท็อปแล้ว',
+    readTime: '3 นาที',
+    paragraphs: [
+      'ส่วนขยาย Aegis Vault ทำงานบน Opera GX, Chrome, Brave, Edge และ Firefox โดยไม่ใช้เซิร์ฟเวอร์คลาวด์ หลังจับคู่ด้วยโทเค็นบนเครื่องครั้งเดียว จะสื่อสารผ่าน 127.0.0.1 เท่านั้น',
+      'ในหน้าเข้าสู่ระบบหรือชำระเงิน Aegis จะแนะนำบัญชีและบัตรที่บันทึกไว้ใต้ช่องกรอกทันที พร้อมแจ้งเตือนให้บันทึกบัญชี บัตร หรือการสมัครสมาชิกใหม่แม้ผ่านการเปลี่ยนหน้า 2FA',
+      'เมื่อปิดแอปเดสก์ท็อปจะไม่มีโปรเซสทำงานเบื้องหลัง แคชออฟไลน์ที่เข้ารหัส AES-256-GCM จะช่วยให้กรอกและบันทึกได้ต่อ แล้วซิงก์ลงไฟล์ .aegis เมื่อเปิดแอปครั้งถัดไป',
+    ],
+  },
+  vi: {
+    slug: 'browser-extension-autofill',
+    title: 'Tiện ích trình duyệt ngoại tuyến: Tự động điền, thẻ & gói đăng ký',
+    summary: 'Cách Aegis điền đăng nhập, lưu thẻ thanh toán, nhận diện gói đăng ký và vẫn hoạt động khi đã đóng ứng dụng máy tính.',
+    readTime: '3 phút',
+    paragraphs: [
+      'Tiện ích Aegis Vault chạy trên Opera GX, Chrome, Brave, Edge và Firefox mà không dùng máy chủ đám mây. Sau một lần ghép nối bằng mã cục bộ, tiện ích chỉ giao tiếp qua 127.0.0.1.',
+      'Trên trang đăng nhập hoặc thanh toán, Aegis gợi ý tài khoản và thẻ đã lưu ngay dưới ô nhập và đề xuất lưu đăng nhập, thẻ hay gói đăng ký mới kể cả sau khi chuyển hướng 2FA.',
+      'Khi đóng ứng dụng máy tính sẽ không có tiến trình chạy nền: bộ nhớ đệm ngoại tuyến mã hóa AES-256-GCM duy trì tự động điền và lưu, rồi đồng bộ vào tệp .aegis ở lần mở tiếp theo.',
+    ],
+  },
+  sr: {
+    slug: 'browser-extension-autofill',
+    title: 'Офлајн додатак за прегледач: аутоматско попуњавање, картице и претплате',
+    summary: 'Како Aegis попуњава пријаве, чува картице, препознаје претплате и наставља да ради и када је десктоп апликација затворена.',
+    readTime: '3 мин',
+    paragraphs: [
+      'Додатак Aegis Vault ради у Opera GX, Chrome, Brave, Edge и Firefox прегледачима без облачних сервера. Након једнократног упаривања локалним токеном комуницира искључиво преко 127.0.0.1.',
+      'На страницама за пријаву и плаћање предлаже сачуване налоге и картице одмах испод поља и нуди чување нових пријава, картица и претплата чак и после 2FA преусмеравања.',
+      'Када затворите десктоп апликацију ништа не остаје у позадини: офлајн кеш шифрован помоћу AES-256-GCM одржава рад и синхронизује нове ставке при следећем покретању.',
+    ],
+  },
+  bs: {
+    slug: 'browser-extension-autofill',
+    title: 'Offline dodatak za preglednik: automatsko popunjavanje, kartice i pretplate',
+    summary: 'Kako Aegis popunjava prijave, sprema kartice, prepoznaje pretplate i nastavlja raditi čak i kad je desktop aplikacija zatvorena.',
+    readTime: '3 min',
+    paragraphs: [
+      'Dodatak Aegis Vault radi na Opera GX, Chrome, Brave, Edge i Firefox preglednicima bez cloud servera. Nakon jednokratnog uparivanja lokalnim tokenom komunicira isključivo putem 127.0.0.1.',
+      'Na stranicama za prijavu i plaćanje predlaže spremljene račune i kartice ispod polja za unos te nudi spremanje novih prijava, kartica i pretplata čak i nakon 2FA preusmjeravanja.',
+      'Kad zatvorite desktop aplikaciju ništa ne ostaje u pozadini: offline keš šifriran pomoću AES-256-GCM održava rad i sinhronizira nove stavke pri sljedećem pokretanju.',
+    ],
+  },
+  hr: {
+    slug: 'browser-extension-autofill',
+    title: 'Izvanmrežno proširenje preglednika: automatsko popunjavanje, kartice i pretplate',
+    summary: 'Kako Aegis popunjava prijave, sprema kartice, prepoznaje pretplate i nastavlja raditi čak i kada je aplikacija za računalo zatvorena.',
+    readTime: '3 min',
+    paragraphs: [
+      'Proširenje Aegis Vault radi na preglednicima Opera GX, Chrome, Brave, Edge i Firefox bez poslužitelja u oblaku. Nakon jednokratnog uparivanja lokalnim tokenom komunicira samo putem 127.0.0.1.',
+      'Na stranicama za prijavu i plaćanje predlaže spremljene račune i kartice ispod polja za unos te nudi spremanje novih prijava, kartica i pretplata čak i nakon 2FA preusmjeravanja.',
+      'Kad zatvorite aplikaciju za računalo ništa ne ostaje u pozadini: izvanmrežna predmemorija šifrirana pomoću AES-256-GCM održava rad i sinkronizira nove stavke pri sljedećem pokretanju.',
+    ],
+  },
+  ro: {
+    slug: 'browser-extension-autofill',
+    title: 'Extensie offline pentru browser: completare automată, carduri și abonamente',
+    summary: 'Cum completează Aegis autentificările, salvează cardurile, detectează abonamentele și continuă să funcționeze cu aplicația desktop închisă.',
+    readTime: '3 min',
+    paragraphs: [
+      'Extensia Aegis Vault funcționează pe Opera GX, Chrome, Brave, Edge și Firefox fără niciun server cloud. După asocierea locală unică, comunică strict prin 127.0.0.1.',
+      'Pe paginile de autentificare sau plată sugerează conturile și cardurile salvate sub câmpul de introducere și oferă salvarea noilor conturi, carduri și abonamente chiar și după redirecționări 2FA.',
+      'Când închizi aplicația desktop, niciun proces nu rămâne în fundal: un cache offline criptat AES-256-GCM menține funcționarea și sincronizează elementele noi la următoarea deschidere.',
+    ],
+  },
+  az: {
+    slug: 'browser-extension-autofill',
+    title: 'Oflayn brauzer genişləndirməsi: avtomatik doldurma, kartlar və abunəliklər',
+    summary: 'Aegis-in girişləri necə doldurduğu, kart və abunəlikləri necə saxladığı və masaüstü tətbiq bağlı olduqda belə işləməsi.',
+    readTime: '3 dəq',
+    paragraphs: [
+      'Aegis Vault brauzer genişləndirməsi Opera GX, Chrome, Brave, Edge və Firefox-da heç bir bulud serverinə qoşulmadan, bir dəfəlik yerli qoşulmadan sonra yalnız 127.0.0.1 üzərindən işləyir.',
+      'Giriş və ödəniş səhifələrində saxlanılmış hesab və kartları birbaşa xananın altında təklif edir, yeni giriş, kart və abunəlikləri hətta 2FA yönləndirmələrindən sonra da saxlamağı təklif edir.',
+      'Masaüstü tətbiqi bağladıqda arxa planda heç bir proses qalmır: AES-256-GCM ilə şifrələnmiş oflayn keş işləməyə davam edir və tətbiqi növbəti dəfə açdıqda yeni qeydləri .aegis faylına sinxronlaşdırır.',
+    ],
+  },
+  sw: {
+    slug: 'browser-extension-autofill',
+    title: 'Kiendelezi cha Kivinjari Bila Mtandao: Kujaza Kiotomatiki, Kadi na Usajili',
+    summary: 'Jinsi Aegis inavyojaza nywila, kuhifadhi kadi, kutambua usajili, na kuendelea kufanya kazi hata programu ya kompyuta ikiwa imefungwa.',
+    readTime: 'Dakika 3',
+    paragraphs: [
+      'Kiendelezi cha Aegis Vault hufanya kazi kwenye Opera GX, Chrome, Brave, Edge, na Firefox bila seva yoyote ya wingu. Baada ya kuoanishwa mara moja kwa tokeni ya ndani, huwasiliana kupitia 127.0.0.1 pekee.',
+      'Kwenye kurasa za kuingia au malipo, hupendekeza akaunti na kadi zilizohifadhiwa chini ya kisanduku na kukuuliza uhifadhi nywila, kadi, au usajili mpya hata baada ya uelekezaji wa 2FA.',
+      'Unapofunga programu ya kompyuta hakuna kinachobaki nyuma: hifadhi ya muda iliyosimbwa kwa AES-256-GCM huendeleza kazi na husawazisha vipengee vipya kwenye faili ya .aegis utakapoifungua tena.',
+    ],
+  },
 };
 
 export function getExtensionGuide(lang: string): SecurityGuide {

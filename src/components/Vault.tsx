@@ -35,6 +35,7 @@ import {
   changeLocalAccountPassword,
   changeLocalMasterPassword,
   deleteLocalAccount,
+  getLocalizedStoreError,
   regenerateRecoveryKeyForVault,
   getVaultStorageDir,
   readVaultFile,
@@ -323,7 +324,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     } catch (err: any) {
       console.error("Failed to load local vault", err);
       setIsVaultLoaded(false);
-      setVaultLoadError(err?.message || "Yerel kasa dosyası okunamadı.");
+      setVaultLoadError(err?.message || t('toast_vault_read_err'));
     } finally {
       setIsVaultLoading(false);
     }
@@ -549,7 +550,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     customCategories?: CustomCategory[];
   }) => {
     if (!isVaultLoaded || !vaultFileRef.current) {
-      alert("Kasa verileri henüz yüklenmediği için kaydetme işlemi güvenlik amacıyla engellendi.");
+      alert(t('toast_vault_not_loaded'));
       return;
     }
     if (patch.userName !== undefined) setUserName(patch.userName);
@@ -579,7 +580,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
 
   const saveSingleEntry = async (entry: PasswordEntry) => {
     if (!isVaultLoaded || !vaultFileRef.current) {
-      alert("Kasa verileri henüz yüklenmediği için kaydetme işlemi güvenlik amacıyla engellendi.");
+      alert(t('toast_vault_not_loaded'));
       return false;
     }
     try {
@@ -610,7 +611,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
 
   const saveMultipleEntries = async (entriesToSave: PasswordEntry[]) => {
     if (!isVaultLoaded || !vaultFileRef.current) {
-      alert("Kasa verileri henüz yüklenmediği için kaydetme işlemi güvenlik amacıyla engellendi.");
+      alert(t('toast_vault_not_loaded'));
       return false;
     }
     if (entriesToSave.length === 0) return true;
@@ -647,7 +648,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
 
   const deleteSingleEntry = async (id: string) => {
     if (!isVaultLoaded || !vaultFileRef.current) {
-      alert("Kasa verileri henüz yüklenmediği için silme işlemi güvenlik amacıyla engellendi.");
+      alert(t('toast_vault_not_loaded'));
       return false;
     }
     try {
@@ -674,7 +675,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
 
   const deleteAllEntries = async () => {
     if (!isVaultLoaded || !vaultFileRef.current) {
-      alert("Kasa verileri henüz yüklenmediği için silme işlemi güvenlik amacıyla engellendi.");
+      alert(t('toast_vault_not_loaded'));
       return false;
     }
     try {
@@ -696,7 +697,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   const handleRestoreLocalBackup = async () => {
     const backup = readLocalBackup();
     if (!backup || Object.keys(backup.entries).length === 0) {
-      showToast("Bu cihazda geri yüklenecek yerel şifreli yedek bulunamadı.");
+      showToast(t('toast_no_backup'));
       return;
     }
     const restored: PasswordEntry[] = [];
@@ -710,12 +711,12 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       }
     }
     if (restored.length === 0) {
-      alert("Yerel yedek çözülemedi. Ana şifrenizin doğru olduğundan emin olun.");
+      alert(t('toast_backup_decrypt_err'));
       return;
     }
     const ok = await saveMultipleEntries(restored);
     if (ok) {
-      showToast(`✅ ${restored.length} kayıt yerel şifreli yedekten geri yüklendi!${failed > 0 ? ` (${failed} kayıt çözülemedi)` : ''}`);
+      showToast(`✅ ${restored.length} ${t('toast_backup_restored')}`);
     }
   };
 
@@ -730,7 +731,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     }
 
     if (Object.keys(entriesMap).length === 0) {
-      if (!isAuto) showToast("Yedeklenecek kayıt bulunamadı.");
+      if (!isAuto) showToast(t('toast_no_entries_backup'));
       return;
     }
 
@@ -760,8 +761,8 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       setDiskBackupMeta(meta);
       showToast(
         isAuto
-          ? `💾 2 haftalık otomatik şifreli yedek kaydedildi`
-          : `💾 Şifreli yedek kaydedildi: ${savedPath}`
+          ? `💾 ${t('toast_auto_backup_saved')}`
+          : `💾 ${t('toast_backup_saved')}: ${savedPath}`
       );
     } catch (err) {
       if (!isAuto) {
@@ -776,7 +777,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
         const meta = { savedAt: Date.now(), path: filename };
         localStorage.setItem(diskBackupKey, JSON.stringify(meta));
         setDiskBackupMeta(meta);
-        showToast("💾 Şifreli yedek dosyası indirildi!");
+        showToast(`💾 ${t('toast_backup_downloaded')}`);
       } else {
         console.warn("Auto disk backup skipped (non-Tauri environment or FS error):", err);
       }
@@ -881,7 +882,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     if (username) {
       await navigator.clipboard.writeText(username);
       tryHaptic(() => safeImpactFeedback('light'));
-      showToast(`${username} kopyalandı!`);
+      showToast(`${username} ${t('toast_copied')}`);
     }
   };
 
@@ -892,7 +893,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
         plain = await decryptData(entry.encryptedPassword.ciphertext, entry.encryptedPassword.iv, cryptoKey);
       } catch {}
     }
-    const textData = `Aegis - ${entry.title}\nKullanıcı: ${entry.username}\nŞifre: ${plain || '***'}`;
+    const textData = `Aegis - ${entry.title}\n${t('username')}: ${entry.username}\n${t('password')}: ${plain || '***'}`;
     if (navigator.share) {
       try {
         await navigator.share({
@@ -902,7 +903,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       } catch {}
     } else {
       await navigator.clipboard.writeText(textData);
-      showToast("Hesap detayları panoya kopyalandı!");
+      showToast(t('toast_details_copied'));
     }
   };
 
@@ -1323,11 +1324,11 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
           showToast(`✅ ${newImported.length} ${t("import_success") || "şifre başarıyla içe aktarıldı!"}`);
         }
       } else {
-        alert("Geçerli bir şifre formatı (CSV veya JSON) bulunamadı. Lütfen dosyanızı kontrol edin.");
+        alert(t('toast_import_invalid'));
       }
     } catch (err: any) {
       console.error("Import error", err);
-      alert("İçe aktarma hatası: " + err.message);
+      alert(`${t('toast_import_err')}: ${err.message}`);
     }
   };
 
@@ -1369,9 +1370,9 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       a.download = `aegis-backup-${new Date().toISOString().split('T')[0]}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast("Yedek dosyası başarıyla indirildi!");
+      showToast(t('toast_export_ok'));
     } catch (e: any) {
-      alert("Dışa aktarma hatası: " + e.message);
+      alert(`${t('toast_export_err')}: ${e.message}`);
     }
   };
 
@@ -1519,7 +1520,19 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   { value: 'pl', label: 'Polski' },
                   { value: 'id', label: 'Bahasa Indonesia' },
                   { value: 'uk', label: 'Українська' },
-                  { value: 'fil', label: 'Filipino (Tagalog)' }
+                  { value: 'fil', label: 'Filipino (Tagalog)' },
+                  { value: 'cs', label: 'Čeština' },
+                  { value: 'hu', label: 'Magyar' },
+                  { value: 'et', label: 'Eesti' },
+                  { value: 'bg', label: 'Български' },
+                  { value: 'th', label: 'ไทย' },
+                  { value: 'vi', label: 'Tiếng Việt' },
+                  { value: 'sr', label: 'Српски' },
+                  { value: 'bs', label: 'Bosanski' },
+                  { value: 'hr', label: 'Hrvatski' },
+                  { value: 'ro', label: 'Română' },
+                  { value: 'az', label: 'Azərbaycanca' },
+                  { value: 'sw', label: 'Kiswahili' }
                 ]}
                 value={i18n.language}
                 onChange={(val) => {
@@ -1534,7 +1547,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
 
           <div className="glass-panel flex-col gap-4" style={{ padding: '24px' }}>
             <h3 style={{ fontSize: '18px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px', margin: 0 }}>
-              Account &amp; Vault Security
+              {t('sec_title')}
             </h3>
 
             {accountStatus && (
@@ -1563,21 +1576,21 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   const updated = await changeLocalAccountEmail(userId, newEmailInput, emailConfirmPass);
                   onAccountUpdate?.(updated);
                   setEmailConfirmPass('');
-                  setAccountStatus({ type: 'ok', text: `E-posta güncellendi: ${updated.email}` });
+                  setAccountStatus({ type: 'ok', text: `${t('sec_email_updated')}: ${updated.email}` });
                 } catch (err: any) {
-                  setAccountStatus({ type: 'err', text: err?.message || 'E-posta değiştirilemedi.' });
+                  setAccountStatus({ type: 'err', text: getLocalizedStoreError(err, t, 'sec_email_failed') });
                 } finally {
                   setIsAccountBusy(false);
                 }
               }}
             >
-              <strong style={{ fontSize: '14px' }}>E-posta Değiştir / Change Email</strong>
+              <strong style={{ fontSize: '14px' }}>{t('sec_change_email')}</strong>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 <input
                   type="email"
                   className="neon-input"
                   style={{ flex: 1, minWidth: '180px' }}
-                  placeholder="Yeni e-posta / New email"
+                  placeholder={t('sec_new_email_ph')}
                   value={newEmailInput}
                   onChange={(e) => setNewEmailInput(e.target.value)}
                   required
@@ -1586,13 +1599,13 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   type="password"
                   className="neon-input"
                   style={{ flex: 1, minWidth: '180px' }}
-                  placeholder="Mevcut hesap şifresi"
+                  placeholder={t('sec_curr_profile_pass_ph')}
                   value={emailConfirmPass}
                   onChange={(e) => setEmailConfirmPass(e.target.value)}
                   required
                 />
                 <button type="submit" disabled={isAccountBusy} className="neon-btn primary" style={{ padding: '10px 16px' }}>
-                  {t('save') || 'Kaydet'}
+                  {t('save')}
                 </button>
               </div>
             </form>
@@ -1608,21 +1621,21 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   await changeLocalAccountPassword(userId, currAccPass, newAccPass);
                   setCurrAccPass('');
                   setNewAccPass('');
-                  setAccountStatus({ type: 'ok', text: 'Yerel hesap şifresi (1. Katman) güncellendi.' });
+                  setAccountStatus({ type: 'ok', text: t('sec_profile_pass_updated') });
                 } catch (err: any) {
-                  setAccountStatus({ type: 'err', text: err?.message || 'Hesap şifresi değiştirilemedi.' });
+                  setAccountStatus({ type: 'err', text: getLocalizedStoreError(err, t, 'sec_profile_pass_failed') });
                 } finally {
                   setIsAccountBusy(false);
                 }
               }}
             >
-              <strong style={{ fontSize: '14px' }}>Hesap Şifresi Değiştir / Change Account Password (Layer 1)</strong>
+              <strong style={{ fontSize: '14px' }}>{t('sec_change_profile_pass')}</strong>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 <input
                   type="password"
                   className="neon-input"
                   style={{ flex: 1, minWidth: '180px' }}
-                  placeholder="Mevcut hesap şifresi"
+                  placeholder={t('sec_curr_profile_pass_ph')}
                   value={currAccPass}
                   onChange={(e) => setCurrAccPass(e.target.value)}
                   required
@@ -1631,14 +1644,14 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   type="password"
                   className="neon-input"
                   style={{ flex: 1, minWidth: '180px' }}
-                  placeholder="Yeni hesap şifresi (min 6)"
+                  placeholder={t('sec_new_profile_pass_ph')}
                   value={newAccPass}
                   onChange={(e) => setNewAccPass(e.target.value)}
                   required
                   minLength={6}
                 />
                 <button type="submit" disabled={isAccountBusy} className="neon-btn primary" style={{ padding: '10px 16px' }}>
-                  {t('save') || 'Kaydet'}
+                  {t('save')}
                 </button>
               </div>
             </form>
@@ -1650,7 +1663,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 e.preventDefault();
                 setAccountStatus(null);
                 if (newMasterPass !== confirmMasterPass) {
-                  setAccountStatus({ type: 'err', text: 'Yeni Kasa Şifreleri eşleşmiyor.' });
+                  setAccountStatus({ type: 'err', text: t('sec_vault_pass_mismatch') });
                   return;
                 }
                 setIsAccountBusy(true);
@@ -1668,25 +1681,25 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   setGeneratedRecoveryKey(newRecoveryKey);
                   setAccountStatus({
                     type: 'ok',
-                    text: 'Kasa Şifresi güncellendi, tüm kayıtlar yeniden şifrelendi ve yeni Kurtarma Anahtarınız aşağıda oluşturuldu.',
+                    text: t('sec_vault_pass_updated'),
                   });
                 } catch (err: any) {
-                  setAccountStatus({ type: 'err', text: err?.message || 'Kasa Şifresi değiştirilemedi.' });
+                  setAccountStatus({ type: 'err', text: getLocalizedStoreError(err, t, 'sec_vault_pass_failed') });
                 } finally {
                   setIsAccountBusy(false);
                 }
               }}
             >
-              <strong style={{ fontSize: '14px' }}>Kasa Şifresi Değiştir / Change Vault Password (Layer 2)</strong>
+              <strong style={{ fontSize: '14px' }}>{t('sec_change_vault_pass')}</strong>
               <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)' }}>
-                Kasandaki tüm kayıtlar yeni Kasa Şifresi ile atomik olarak yeniden şifrelenir.
+                {t('sec_change_vault_pass_desc')}
               </p>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 <input
                   type="password"
                   className="neon-input"
                   style={{ flex: 1, minWidth: '150px' }}
-                  placeholder="Mevcut Kasa Şifresi"
+                  placeholder={t('sec_curr_vault_pass_ph')}
                   value={currMasterPass}
                   onChange={(e) => setCurrMasterPass(e.target.value)}
                   required
@@ -1695,7 +1708,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   type="password"
                   className="neon-input"
                   style={{ flex: 1, minWidth: '150px' }}
-                  placeholder="Yeni Kasa Şifresi (min 6)"
+                  placeholder={t('sec_new_vault_pass_ph')}
                   value={newMasterPass}
                   onChange={(e) => setNewMasterPass(e.target.value)}
                   required
@@ -1705,14 +1718,14 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   type="password"
                   className="neon-input"
                   style={{ flex: 1, minWidth: '150px' }}
-                  placeholder="Yeni Kasa Şifresi (tekrar)"
+                  placeholder={t('sec_confirm_vault_pass_ph')}
                   value={confirmMasterPass}
                   onChange={(e) => setConfirmMasterPass(e.target.value)}
                   required
                   minLength={6}
                 />
                 <button type="submit" disabled={isAccountBusy} className="neon-btn primary" style={{ padding: '10px 16px' }}>
-                  {t('save') || 'Kaydet'}
+                  {t('save')}
                 </button>
               </div>
             </form>
@@ -1730,31 +1743,31 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   setGeneratedRecoveryKey(keyStr);
                   setAccountStatus({
                     type: 'ok',
-                    text: 'Yeni Kurtarma Anahtarı oluşturuldu. Güvenli bir yere kaydedin; önceki kurtarma anahtarı artık geçersizdir.',
+                    text: t('sec_regen_rec_ok'),
                   });
                 } catch (err: any) {
-                  setAccountStatus({ type: 'err', text: err?.message || 'Kurtarma anahtarı oluşturulamadı.' });
+                  setAccountStatus({ type: 'err', text: getLocalizedStoreError(err, t, 'sec_regen_rec_err') });
                 } finally {
                   setIsAccountBusy(false);
                 }
               }}
             >
-              <strong style={{ fontSize: '14px' }}>Kurtarma Anahtarı Oluştur / Yenile (Recovery Key)</strong>
+              <strong style={{ fontSize: '14px' }}>{t('sec_regen_rec_title')}</strong>
               <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)' }}>
-                Profil veya Kasa Şifreni unutursan hesabını %100 çevrimdışı kurtarmanı sağlar.
+                {t('sec_regen_rec_desc')}
               </p>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 <input
                   type="password"
                   className="neon-input"
                   style={{ flex: 1, minWidth: '180px' }}
-                  placeholder="Mevcut Kasa Şifresi"
+                  placeholder={t('sec_curr_vault_pass_ph')}
                   value={recoveryVaultPass}
                   onChange={(e) => setRecoveryVaultPass(e.target.value)}
                   required
                 />
                 <button type="submit" disabled={isAccountBusy} className="neon-btn primary" style={{ padding: '10px 16px' }}>
-                  Oluştur / Yenile
+                  {t('sec_regen_rec_btn')}
                 </button>
               </div>
               {generatedRecoveryKey && (
@@ -1779,7 +1792,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                     style={{ padding: '6px 12px', fontSize: '12px' }}
                     onClick={() => navigator.clipboard.writeText(generatedRecoveryKey)}
                   >
-                    Kopyala
+                    {t('rec_copy_btn')}
                   </button>
                 </div>
               )}
@@ -1796,27 +1809,27 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   await deleteLocalAccount(userId, deleteAccPass);
                   onLock();
                 } catch (err: any) {
-                  setAccountStatus({ type: 'err', text: err?.message || 'Hesap silinemedi.' });
+                  setAccountStatus({ type: 'err', text: getLocalizedStoreError(err, t, 'sec_delete_err') });
                   setIsAccountBusy(false);
                 }
               }}
             >
-              <strong style={{ fontSize: '14px', color: '#f87171' }}>Hesabı ve Kasayı Kalıcı Sil / Delete Account &amp; Vault</strong>
+              <strong style={{ fontSize: '14px', color: '#f87171' }}>{t('sec_delete_title')}</strong>
               <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)' }}>
-                Bu işlem bu bilgisayardaki yerel profili ve şifreli kasa dosyasını (.aegis) kalıcı olarak siler. Geri alınamaz.
+                {t('sec_delete_desc')}
               </p>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 <input
                   type="password"
                   className="neon-input"
                   style={{ flex: 1, minWidth: '200px' }}
-                  placeholder="Onaylamak için hesap şifreni gir"
+                  placeholder={t('sec_delete_ph')}
                   value={deleteAccPass}
                   onChange={(e) => setDeleteAccPass(e.target.value)}
                   required
                 />
                 <button type="submit" disabled={isAccountBusy} className="neon-btn danger" style={{ padding: '10px 16px' }}>
-                  Hesabı Kalıcı Sil
+                  {t('sec_delete_btn')}
                 </button>
               </div>
             </form>
@@ -1825,10 +1838,10 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
           {bridgeToken && (
             <div className="glass-panel flex-col gap-4" style={{ padding: '24px' }}>
               <h3 style={{ fontSize: '18px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px', margin: 0 }}>
-                Browser Extension Pairing (Opera GX / Chrome / Brave / Edge / Firefox)
+                {t('ext_pair_title')}
               </h3>
               <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.55 }}>
-                Paste this local pairing token into the Aegis Vault browser extension to enable 100% offline Autofill and Auto-Save on <code>127.0.0.1:{bridgePort}</code>.
+                {t('ext_pair_desc')} <code>127.0.0.1:{bridgePort}</code>.
               </p>
               <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
                 <input
@@ -1848,7 +1861,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                     setTimeout(() => setBridgeCopied(false), 1800);
                   }}
                 >
-                  {bridgeCopied ? 'Copied' : 'Copy Token'}
+                  {bridgeCopied ? t('rec_copied_btn') : t('ext_copy_token')}
                 </button>
               </div>
             </div>

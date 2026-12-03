@@ -1,7 +1,11 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { EXTRA_TRANSLATIONS_A } from './i18n.extra-a';
+import { EXTRA_TRANSLATIONS_B } from './i18n.extra-b';
+import { NEW_LANGS_A } from './i18n.new-a';
+import { NEW_LANGS_B } from './i18n.new-b';
 
-const resources = {
+const resources: Record<string, { translation: Record<string, string> }> = {
   "tr": {
     "translation": {
       "login_err_empty": "Lütfen e-posta ve şifrenizi girin.",
@@ -4004,7 +4008,20 @@ const resources = {
   }
 };
 
-const supportedLngs = ['tr', 'en', 'de', 'es', 'fr', 'it', 'pt', 'ru', 'zh', 'hi', 'ko', 'ja', 'ar', 'fa', 'el', 'he', 'da', 'no', 'sv', 'fi', 'nl', 'pl', 'id', 'uk', 'fil'];
+const allExtra = { ...EXTRA_TRANSLATIONS_A, ...EXTRA_TRANSLATIONS_B };
+for (const [lng, dict] of Object.entries(allExtra)) {
+  if (resources[lng]?.translation) {
+    Object.assign(resources[lng].translation, dict);
+  }
+}
+
+Object.assign(resources, NEW_LANGS_A, NEW_LANGS_B);
+
+const supportedLngs = [
+  'tr', 'en', 'de', 'es', 'fr', 'it', 'pt', 'ru', 'zh', 'hi', 'ko', 'ja', 'ar', 'fa', 'el',
+  'he', 'da', 'no', 'sv', 'fi', 'nl', 'pl', 'id', 'uk', 'fil',
+  'cs', 'hu', 'et', 'bg', 'th', 'vi', 'sr', 'bs', 'hr', 'ro', 'az', 'sw'
+];
 const savedLng = localStorage.getItem('i18nextLng');
 const browserLng = navigator.language.split('-')[0];
 const initialLng = savedLng && supportedLngs.includes(savedLng) ? savedLng : (supportedLngs.includes(browserLng) ? browserLng : 'en');
