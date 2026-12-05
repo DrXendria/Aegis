@@ -88,7 +88,7 @@ winget install DrXendria.Aegis
 | Linux (Debian / Ubuntu / Mint) | Debian Paketi (`.deb`) | [Aegis_0.4.1_amd64.deb](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis_0.4.1_amd64.deb) |
 | Linux (Fedora / RHEL / openSUSE) | RPM Paketi (`.rpm`) | [Aegis-0.4.1-1.x86_64.rpm](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis-0.4.1-1.x86_64.rpm) |
 | Tarayıcı Eklentisi (Firefox) | Mozilla Add-ons (Resmi Mağaza) | [Firefox için İndir](https://addons.mozilla.org/addon/aegis-vault/) |
-| Tarayıcı Eklentisi (Opera GX / Chrome / Brave / Edge) | Manifest V3 (`.zip`) | [Aegis_v0.3.3_browser-extension.zip](https://github.com/DrXendria/Aegis/releases/download/ext-v0.3.3/Aegis_v0.3.3_browser-extension.zip) |
+| Tarayıcı Eklentisi (Opera GX / Chrome / Brave / Edge) | Manifest V3 (`.zip`) | [Aegis_v0.3.4_browser-extension.zip](https://github.com/DrXendria/Aegis/releases/download/ext-v0.3.4/Aegis_v0.3.4_browser-extension.zip) |
 
 > [!NOTE]
 > **İlk kurulum notu:** macOS'te `Aegis.app` üzerine sağ tıklayıp **Aç** deyin (veya `xattr -cr /Applications/Aegis.app` çalıştırın). Windows'ta SmartScreen uyarısı çıkarsa **Ek bilgi → Yine de çalıştır** seçeneğine tıklayın.

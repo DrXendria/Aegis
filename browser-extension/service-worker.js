@@ -1,5 +1,18 @@
 const BRIDGE_BASE = 'http://127.0.0.1:41937';
 const SYNC_ALARM_NAME = 'aegis-queue-sync';
+const SNAPSHOT_ALARM_NAME = 'aegis-snapshot-sync';
+const SNAPSHOT_THROTTLE_MS = 5000;
+
+let lastSnapshotRefreshAt = 0;
+let snapshotRefreshInProgress = false;
+
+function ensureSnapshotAlarm() {
+  try {
+    chrome.alarms?.create(SNAPSHOT_ALARM_NAME, { periodInMinutes: 1 });
+  } catch {
+    // Ignore if alarms unavailable
+  }
+}
 
 async function getToken() {
   const { aegisToken = '' } = await chrome.storage.local.get('aegisToken');
@@ -188,13 +201,25 @@ async function bridgeFetch(path, options = {}) {
   }
 }
 
-async function refreshOfflineSnapshot() {
-  const [entriesRes, cardsRes] = await Promise.all([
-    bridgeFetch('/search?q='),
-    bridgeFetch('/cards'),
-  ]);
-  if (entriesRes.ok && cardsRes.ok) {
-    await saveOfflineCache(entriesRes.data?.entries || [], cardsRes.data?.cards || []);
+async function refreshOfflineSnapshot(force = false) {
+  const now = Date.now();
+  if (snapshotRefreshInProgress) return false;
+  if (!force && now - lastSnapshotRefreshAt < SNAPSHOT_THROTTLE_MS) return false;
+  snapshotRefreshInProgress = true;
+  try {
+    const [entriesRes, cardsRes] = await Promise.all([
+      bridgeFetch('/search?q='),
+      bridgeFetch('/cards'),
+    ]);
+    if (entriesRes.ok && cardsRes.ok) {
+      await saveOfflineCache(entriesRes.data?.entries || [], cardsRes.data?.cards || []);
+      lastSnapshotRefreshAt = Date.now();
+      ensureSnapshotAlarm();
+      return true;
+    }
+    return false;
+  } finally {
+    snapshotRefreshInProgress = false;
   }
 }
 
@@ -230,7 +255,8 @@ async function flushOfflineQueueIfOnline() {
 
     await saveOfflineQueue(remaining);
     if (remaining.length === 0) {
-      await refreshOfflineSnapshot();
+      await new Promise((r) => setTimeout(r, 350));
+      await refreshOfflineSnapshot(true);
     }
     return remaining.length === 0;
   } finally {
@@ -275,6 +301,15 @@ async function enqueueOfflineSave(kind, body) {
     : { entries: [], cards: [] };
 
   if (kind === 'password') {
+    const normTitle = (body.title || '').trim().toLowerCase();
+    const normUser = (body.username || '').trim().toLowerCase();
+    cache.entries = cache.entries.filter(
+      (e) =>
+        !(
+          (e.title || '').trim().toLowerCase() === normTitle &&
+          (e.username || '').trim().toLowerCase() === normUser
+        )
+    );
     cache.entries.unshift({
       id: `offline_${Date.now()}`,
       title: body.title,
@@ -341,6 +376,7 @@ async function updateBadgeForTab(tabId, url) {
 if (chrome.windows?.onFocusChanged) {
   chrome.windows.onFocusChanged.addListener(async () => {
     await flushOfflineQueueIfOnline();
+    await refreshOfflineSnapshot();
   });
 }
 
@@ -348,6 +384,19 @@ if (chrome.alarms?.onAlarm) {
   chrome.alarms.onAlarm.addListener(async (alarm) => {
     if (alarm.name === SYNC_ALARM_NAME) {
       await flushOfflineQueueIfOnline();
+    } else if (alarm.name === SNAPSHOT_ALARM_NAME) {
+      await flushOfflineQueueIfOnline();
+      await refreshOfflineSnapshot();
+    }
+  });
+}
+
+if (chrome.runtime?.onStartup) {
+  chrome.runtime.onStartup.addListener(async () => {
+    if (await getToken()) {
+      ensureSnapshotAlarm();
+      await flushOfflineQueueIfOnline();
+      await refreshOfflineSnapshot(true);
     }
   });
 }
@@ -355,6 +404,7 @@ if (chrome.alarms?.onAlarm) {
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (changeInfo.status === 'complete' && tab?.url) {
     await flushOfflineQueueIfOnline();
+    void refreshOfflineSnapshot();
     await updateBadgeForTab(tabId, tab.url);
   }
 });
@@ -362,6 +412,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
 chrome.tabs.onActivated.addListener(async ({ tabId }) => {
   try {
     await flushOfflineQueueIfOnline();
+    void refreshOfflineSnapshot();
     const tab = await chrome.tabs.get(tabId);
     if (tab?.url) {
       await updateBadgeForTab(tabId, tab.url);
@@ -378,7 +429,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const res = await bridgeFetch('/health');
         if (res.ok && res.data?.unlocked) {
           await flushOfflineQueueIfOnline();
-          await refreshOfflineSnapshot();
+          await refreshOfflineSnapshot(true);
           sendResponse({ ...res, offlineAvailable: false });
           return;
         }
@@ -397,6 +448,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const res = await bridgeFetch(`/match?host=${encodeURIComponent(host)}`);
         if (res.ok) {
           void flushOfflineQueueIfOnline();
+          void refreshOfflineSnapshot();
           sendResponse(res);
           return;
         }
@@ -474,7 +526,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const res = await bridgeFetch('/save', { method: 'POST', body: JSON.stringify(body) });
         if (res.ok) {
           await chrome.storage.session.remove('pendingSave');
-          await refreshOfflineSnapshot();
+          await new Promise((r) => setTimeout(r, 350));
+          await refreshOfflineSnapshot(true);
           if (sender.tab?.id && sender.tab?.url) {
             await updateBadgeForTab(sender.tab.id, sender.tab.url);
           }
@@ -504,7 +557,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const res = await bridgeFetch('/save-card', { method: 'POST', body: JSON.stringify(body) });
         if (res.ok) {
           await chrome.storage.session.remove('pendingSave');
-          await refreshOfflineSnapshot();
+          await new Promise((r) => setTimeout(r, 350));
+          await refreshOfflineSnapshot(true);
           sendResponse(res);
           return;
         }
@@ -619,7 +673,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
       if (message.type === 'SET_TOKEN') {
         await chrome.storage.local.set({ aegisToken: (message.token || '').trim() });
-        await refreshOfflineSnapshot();
+        ensureSnapshotAlarm();
+        await refreshOfflineSnapshot(true);
         const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
         if (activeTab?.id && activeTab?.url) {
           await updateBadgeForTab(activeTab.id, activeTab.url);

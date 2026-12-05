@@ -344,16 +344,16 @@ fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle
         }
         ("GET", "/search") => {
             let q = extract_query_param(target, "q").to_lowercase();
-            let matches: Vec<&BridgeEntry> = guard
-                .entries
-                .iter()
-                .filter(|e| {
-                    q.is_empty()
-                        || e.title.to_lowercase().contains(&q)
-                        || e.username.to_lowercase().contains(&q)
-                })
-                .take(25)
-                .collect();
+            let iter = guard.entries.iter().filter(|e| {
+                q.is_empty()
+                    || e.title.to_lowercase().contains(&q)
+                    || e.username.to_lowercase().contains(&q)
+            });
+            let matches: Vec<&BridgeEntry> = if q.is_empty() {
+                iter.collect()
+            } else {
+                iter.take(25).collect()
+            };
             let body = serde_json::json!({
                 "ok": true,
                 "entries": matches

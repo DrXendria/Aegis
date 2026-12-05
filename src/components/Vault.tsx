@@ -187,6 +187,10 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   const [diskBackupMeta, setDiskBackupMeta] = useState<{ savedAt: number; path: string } | null>(null);
   const [vaultDirPath, setVaultDirPath] = useState<string | null>(null);
   const vaultFileRef = useRef<LocalVaultFile | null>(null);
+  const entriesRef = useRef<PasswordEntry[]>([]);
+  useEffect(() => {
+    entriesRef.current = entries;
+  }, [entries]);
 
   const localBackupKey = `aegis_local_backup_${userId}`;
   const diskBackupKey = `aegis_disk_backup_${userId}`;
@@ -445,17 +449,32 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
               const payload = event.payload;
               if (!payload?.title || !payload?.password || !vaultFileRef.current) return;
               try {
+                const normTitle = payload.title.trim().toLowerCase();
+                const normUser = (payload.username || '').trim().toLowerCase();
+                const existingMatch = entriesRef.current.find(
+                  (e) =>
+                    e.type === 'password' &&
+                    e.title.trim().toLowerCase() === normTitle &&
+                    (e.username || '').trim().toLowerCase() === normUser
+                );
                 const encryptedPassword = await encryptData(payload.password, cryptoKey);
-                const newEntry: PasswordEntry = {
-                  id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-                  type: 'password',
-                  title: payload.title.trim(),
-                  username: (payload.username || '').trim(),
-                  encryptedPassword,
-                  isFavorite: false,
-                  category: inferCategoryFromSite(payload.title, 'other'),
-                  lastModified: Date.now(),
-                };
+                const newEntry: PasswordEntry = existingMatch
+                  ? {
+                      ...existingMatch,
+                      encryptedPassword,
+                      plaintextPassword: undefined,
+                      lastModified: Date.now(),
+                    }
+                  : {
+                      id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+                      type: 'password',
+                      title: payload.title.trim(),
+                      username: (payload.username || '').trim(),
+                      encryptedPassword,
+                      isFavorite: false,
+                      category: inferCategoryFromSite(payload.title, 'other'),
+                      lastModified: Date.now(),
+                    };
                 await saveSingleEntry(newEntry);
               } catch (err) {
                 console.error('Failed to auto-save credential from browser extension:', err);
