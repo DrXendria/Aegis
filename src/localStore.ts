@@ -46,6 +46,7 @@ export interface LocalVaultFile {
   userName: string;
   baseCurrency: string;
   language?: string;
+  autoLockMinutes?: number;
   customCategories: CustomCategory[];
   entries: Record<string, EncryptedEntryDoc>;
   updatedAt: number;

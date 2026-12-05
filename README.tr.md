@@ -77,18 +77,18 @@ scoop install aegis-vault
 winget install DrXendria.Aegis
 ```
 
-### Doğrudan İndirme (`v0.4.1`)
+### Doğrudan İndirme (`v0.5.0`)
 
 | Platform | Paket | İndirme |
 | :--- | :--- | :--- |
-| Windows (x64) | NSIS Kurulum (`.exe`) | [Aegis_0.4.1_x64-setup.exe](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis_0.4.1_x64-setup.exe) |
-| Windows (x64) | MSI Paketi (`.msi`) | [Aegis_0.4.1_x64_en-US.msi](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis_0.4.1_x64_en-US.msi) |
-| macOS (Apple Silicon) | Disk Kalıbı (`.dmg`) | [Aegis_0.4.1_aarch64.dmg](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis_0.4.1_aarch64.dmg) |
-| Linux (Evrensel) | Taşınabilir (`.AppImage`) | [Aegis_0.4.1_amd64.AppImage](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis_0.4.1_amd64.AppImage) |
-| Linux (Debian / Ubuntu / Mint) | Debian Paketi (`.deb`) | [Aegis_0.4.1_amd64.deb](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis_0.4.1_amd64.deb) |
-| Linux (Fedora / RHEL / openSUSE) | RPM Paketi (`.rpm`) | [Aegis-0.4.1-1.x86_64.rpm](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis-0.4.1-1.x86_64.rpm) |
+| Windows (x64) | NSIS Kurulum (`.exe`) | [Aegis_0.5.0_x64-setup.exe](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_x64-setup.exe) |
+| Windows (x64) | MSI Paketi (`.msi`) | [Aegis_0.5.0_x64_en-US.msi](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_x64_en-US.msi) |
+| macOS (Apple Silicon) | Disk Kalıbı (`.dmg`) | [Aegis_0.5.0_aarch64.dmg](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_aarch64.dmg) |
+| Linux (Evrensel) | Taşınabilir (`.AppImage`) | [Aegis_0.5.0_amd64.AppImage](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_amd64.AppImage) |
+| Linux (Debian / Ubuntu / Mint) | Debian Paketi (`.deb`) | [Aegis_0.5.0_amd64.deb](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_amd64.deb) |
+| Linux (Fedora / RHEL / openSUSE) | RPM Paketi (`.rpm`) | [Aegis-0.5.0-1.x86_64.rpm](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis-0.5.0-1.x86_64.rpm) |
 | Tarayıcı Eklentisi (Firefox) | Mozilla Add-ons (Resmi Mağaza) | [Firefox için İndir](https://addons.mozilla.org/addon/aegis-vault/) |
-| Tarayıcı Eklentisi (Opera GX / Chrome / Brave / Edge) | Manifest V3 (`.zip`) | [Aegis_v0.3.4_browser-extension.zip](https://github.com/DrXendria/Aegis/releases/download/ext-v0.3.4/Aegis_v0.3.4_browser-extension.zip) |
+| Tarayıcı Eklentisi (Opera GX / Chrome / Brave / Edge) | Manifest V3 (`.zip`) | [Aegis_v0.3.5_browser-extension.zip](https://github.com/DrXendria/Aegis/releases/download/ext-v0.3.5/Aegis_v0.3.5_browser-extension.zip) |
 
 > [!NOTE]
 > **İlk kurulum notu:** macOS'te `Aegis.app` üzerine sağ tıklayıp **Aç** deyin (veya `xattr -cr /Applications/Aegis.app` çalıştırın). Windows'ta SmartScreen uyarısı çıkarsa **Ek bilgi → Yine de çalıştır** seçeneğine tıklayın.
@@ -144,7 +144,8 @@ sequenceDiagram
 - **Tarayıcı Eklentisi (Opera GX / Chrome / Brave / Edge / Firefox):** Eşleştirme anahtarlı yerel `127.0.0.1` köprüsü üzerinden %100 çevrimdışı Otomatik Doldurma (Autofill) ve Otomatik Kaydetme (Auto-Save).
 - **Tam Hesap & Kasa Yönetimi:** E-posta değiştirme, 1. katman hesap şifresi değiştirme, 2. katman Ana Şifre değiştirme (atomik yeniden şifreleme ile) ve yerel hesabı/kasayı kalıcı silme.
 - **Tek Tıkla Geçiş:** Google Chrome (`.csv`), Bitwarden (`.csv` / `.json`), LastPass (`.csv`) ve önceki Aegis v2 şifreli yedeklerinden (`.json`) doğrudan içe aktarma.
-- **Şifre Sağlığı:** Dahili kriptografik şifre üretici ve 90+ gündür yenilenmeyen şifreler için otomatik hatırlatma.
+- **Dahili 2FA / TOTP Authenticator:** Her giriş kaydının içinde %100 çevrimdışı 6 haneli RFC 6238 TOTP kod üretimi (Base32 veya `otpauth://` destekli), canlı geri sayım ve 30 sn pano temizliği.
+- **Kasa Güvenlik Sağlığı & Otomatik Kilit:** Zayıf, tekrar kullanılan ve 90+ günlük eski şifreler için %100 yerel güvenlik denetimi, ayarlanabilir hareketsizlik kilidi ve çevrimdışı 120-bit Kurtarma Anahtarı + Acil Durum Kartı.
 - **Kartlar, Notlar & Abonelikler:** Maskeli kart bilgileri, şifreli notlar ve dil bazlı sıralanan 32 çevrimdışı para biriminde net toplamlı abonelik takibi.
 - **37 Dil Desteği:** Kalıcı dil seçimi ve sağdan sola (RTL) desteği ile tam yerelleştirme.
 

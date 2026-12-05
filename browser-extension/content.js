@@ -11,6 +11,8 @@
   let cachedMatches = [];
   let cachedCards = [];
   let isSavePromptMuted = false;
+  let autofillDismissedForPage = false;
+  let cardAutofillDismissedForPage = false;
 
   function getHost() {
     return window.location.hostname.replace(/^www\./, '');
@@ -275,8 +277,17 @@
     closeBtn.type = 'button';
     closeBtn.setAttribute('aria-label', 'Close');
     closeBtn.textContent = '×';
+    closeBtn.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
     closeBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (mode === 'card') {
+        cardAutofillDismissedForPage = true;
+      } else {
+        autofillDismissedForPage = true;
+      }
       hideAutofillMenu();
     });
 
@@ -432,7 +443,14 @@
     if (kind === 'password') {
       const siteStrong = document.createElement('strong');
       siteStrong.textContent = payload.title;
-      if (payload.username) {
+      if (payload.isUpdate) {
+        saveBtn.textContent = 'Update';
+        if (payload.username) {
+          descEl.append('Update password for ', siteStrong, ` (${payload.username}) in your local Aegis vault?`);
+        } else {
+          descEl.append('Update password for ', siteStrong, ' in your local Aegis vault?');
+        }
+      } else if (payload.username) {
         descEl.append('Save login for ', siteStrong, ` (${payload.username}) to your local Aegis vault?`);
       } else {
         descEl.append('Save password for ', siteStrong, ' to your local Aegis vault?');
@@ -569,8 +587,9 @@
 
     const { numberInput, expiryInput, cvvInput } = findCardInputs();
     if (target === numberInput || target === expiryInput || target === cvvInput) {
+      if (cardAutofillDismissedForPage) return;
       const cards = await fetchCards();
-      if (cards.length > 0) {
+      if (cards.length > 0 && !cardAutofillDismissedForPage) {
         showAutofillMenu(target, cards, 'card');
       }
       return;
@@ -578,8 +597,9 @@
 
     const { usernameInput, passwordInput } = findCredentialInputs();
     if (target === usernameInput || target === passwordInput) {
+      if (autofillDismissedForPage) return;
       const matches = await fetchMatchesForCurrentHost();
-      if (matches.length > 0) {
+      if (matches.length > 0 && !autofillDismissedForPage) {
         showAutofillMenu(target, matches, 'password');
       }
       return;
@@ -654,7 +674,13 @@
       );
       if (alreadySaved) return;
 
-      const credPayload = { title: host, username, password };
+      const isUpdate = cachedMatches.some(
+        (m) =>
+          (m.username || '').trim().toLowerCase() === username.toLowerCase() &&
+          m.password !== password
+      );
+
+      const credPayload = { title: host, username, password, isUpdate };
       chrome.runtime
         .sendMessage({ type: 'PENDING_SAVE_SET', host, kind: 'password', payload: credPayload })
         .catch(() => {});
@@ -663,6 +689,25 @@
     },
     true
   );
+
+  document.addEventListener('keydown', async (event) => {
+    if (event.key === 'Escape') {
+      if (document.getElementById(AUTOFILL_HOST_ID)) {
+        autofillDismissedForPage = true;
+        cardAutofillDismissedForPage = true;
+        hideAutofillMenu();
+      }
+      return;
+    }
+
+    if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'l') {
+      const matches = await fetchMatchesForCurrentHost();
+      if (matches.length > 0) {
+        event.preventDefault();
+        fillCredentials(matches[0].username || '', matches[0].password || '');
+      }
+    }
+  });
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message.type === 'AEGIS_SET_SAVE_MUTED') {

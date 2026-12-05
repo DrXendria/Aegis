@@ -77,18 +77,18 @@ scoop install aegis-vault
 winget install DrXendria.Aegis
 ```
 
-### Direct Downloads (`v0.4.1`)
+### Direct Downloads (`v0.5.0`)
 
 | Platform | Package | Download |
 | :--- | :--- | :--- |
-| Windows (x64) | NSIS Installer (`.exe`) | [Aegis_0.4.1_x64-setup.exe](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis_0.4.1_x64-setup.exe) |
-| Windows (x64) | MSI Package (`.msi`) | [Aegis_0.4.1_x64_en-US.msi](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis_0.4.1_x64_en-US.msi) |
-| macOS (Apple Silicon) | Disk Image (`.dmg`) | [Aegis_0.4.1_aarch64.dmg](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis_0.4.1_aarch64.dmg) |
-| Linux (Universal) | Portable (`.AppImage`) | [Aegis_0.4.1_amd64.AppImage](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis_0.4.1_amd64.AppImage) |
-| Linux (Debian / Ubuntu / Mint) | Debian Package (`.deb`) | [Aegis_0.4.1_amd64.deb](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis_0.4.1_amd64.deb) |
-| Linux (Fedora / RHEL / openSUSE) | RPM Package (`.rpm`) | [Aegis-0.4.1-1.x86_64.rpm](https://github.com/DrXendria/Aegis/releases/download/v0.4.1/Aegis-0.4.1-1.x86_64.rpm) |
+| Windows (x64) | NSIS Installer (`.exe`) | [Aegis_0.5.0_x64-setup.exe](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_x64-setup.exe) |
+| Windows (x64) | MSI Package (`.msi`) | [Aegis_0.5.0_x64_en-US.msi](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_x64_en-US.msi) |
+| macOS (Apple Silicon) | Disk Image (`.dmg`) | [Aegis_0.5.0_aarch64.dmg](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_aarch64.dmg) |
+| Linux (Universal) | Portable (`.AppImage`) | [Aegis_0.5.0_amd64.AppImage](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_amd64.AppImage) |
+| Linux (Debian / Ubuntu / Mint) | Debian Package (`.deb`) | [Aegis_0.5.0_amd64.deb](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_amd64.deb) |
+| Linux (Fedora / RHEL / openSUSE) | RPM Package (`.rpm`) | [Aegis-0.5.0-1.x86_64.rpm](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis-0.5.0-1.x86_64.rpm) |
 | Browser Extension (Firefox) | Mozilla Add-ons (Official Store) | [Add to Firefox](https://addons.mozilla.org/addon/aegis-vault/) |
-| Browser Extension (Opera GX / Chrome / Brave / Edge) | Manifest V3 (`.zip`) | [Aegis_v0.3.4_browser-extension.zip](https://github.com/DrXendria/Aegis/releases/download/ext-v0.3.4/Aegis_v0.3.4_browser-extension.zip) |
+| Browser Extension (Opera GX / Chrome / Brave / Edge) | Manifest V3 (`.zip`) | [Aegis_v0.3.5_browser-extension.zip](https://github.com/DrXendria/Aegis/releases/download/ext-v0.3.5/Aegis_v0.3.5_browser-extension.zip) |
 
 > [!NOTE]
 > **Unsigned binary notice:** On macOS, right-click `Aegis.app` → **Open** (or run `xattr -cr /Applications/Aegis.app`). On Windows, click **More info → Run anyway** if SmartScreen prompts on first launch.
@@ -144,7 +144,8 @@ sequenceDiagram
 - **Browser Extension (Opera GX / Chrome / Brave / Edge / Firefox):** 100% local Autofill and Auto-Save via a pairing-token authenticated `127.0.0.1` bridge—credentials stay in RAM only while unlocked and never touch the internet.
 - **Full Local Account Management:** Change email, Layer-1 account password, Layer-2 Master Password (with atomic vault re-encryption), or permanently delete your local profile and vault.
 - **One-Click Migration:** Import directly from Google Chrome (`.csv`), Bitwarden (`.csv` / `.json`), LastPass (`.csv`), or previous Aegis v2 encrypted backups (`.json`).
-- **Password Health:** Built-in cryptographic password generator and automatic 90-day aging reminders.
+- **Built-in 2FA / TOTP Authenticator:** Generate 6-digit RFC 6238 TOTP codes 100% offline inside any login entry (supports Base32 secrets and `otpauth://` URIs) with live countdown and 30s clipboard auto-clear.
+- **Vault Security Health & Auto-Lock:** 100% local audit for weak, reused, and 90+ day aged passwords, plus configurable inactivity auto-lock and an offline 120-bit Recovery Key with printable Emergency Kit.
 - **Cards, Notes & Subscriptions:** Masked payment cards, encrypted notes, and recurring subscription tracking across 32 offline currencies with language-prioritized currency ordering and exact per-currency totals.
 - **37 Languages:** Complete native localization with persistent language selection and RTL support.
 

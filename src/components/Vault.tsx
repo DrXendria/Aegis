@@ -51,6 +51,7 @@ import {
   getDefaultCurrencyForLang,
   getOrderedCurrencies
 } from '../currencies';
+import { formatTotpCode, generateTotpCode, parseTotpInput } from '../totp';
 
 import {
   LeadingActions,
@@ -87,6 +88,7 @@ interface PasswordEntry {
   currency?: string;
   paymentMethod?: string;
   renewalDate?: string;
+  totpSecret?: string;
 }
 
 interface LocalEncryptedBackup {
@@ -111,7 +113,18 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   
   const [newTitle, setNewTitle] = useState('');
   const [newUsername, setNewUsername] = useState('');
-  const [newPassword, setNewPassword] = useState(''); 
+  const [newPassword, setNewPassword] = useState('');
+  const [newTotpSecret, setNewTotpSecret] = useState('');
+  const [totpCodes, setTotpCodes] = useState<Record<string, { code: string; remaining: number; period: number }>>({});
+  const [autoLockMinutes, setAutoLockMinutes] = useState<number>(15);
+  const [healthReport, setHealthReport] = useState<{
+    score: number;
+    total: number;
+    weak: PasswordEntry[];
+    reused: PasswordEntry[];
+    old: PasswordEntry[];
+  } | null>(null);
+  const [isScanningHealth, setIsScanningHealth] = useState(false); 
   const [showNewPassword, setShowNewPassword] = useState(false);
   
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
@@ -290,6 +303,9 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
 
       vaultFileRef.current = effectiveVault;
       setUserName(effectiveVault.userName || '');
+      setAutoLockMinutes(
+        typeof effectiveVault.autoLockMinutes === 'number' ? effectiveVault.autoLockMinutes : 15
+      );
       const rawCats = effectiveVault.customCategories || [];
       const normalizedCats: CustomCategory[] = rawCats.map((c: any) =>
         typeof c === 'string' ? { id: c, name: c } : c
@@ -427,6 +443,108 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
         .catch(() => {});
     };
   }, []);
+
+  // Inactivity Auto-Lock timer (wipes RAM & bridge cache automatically)
+  useEffect(() => {
+    if (!autoLockMinutes || autoLockMinutes <= 0) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const resetTimer = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        onLock();
+      }, autoLockMinutes * 60 * 1000);
+    };
+    const events: Array<keyof WindowEventMap> = [
+      'mousemove',
+      'mousedown',
+      'keydown',
+      'scroll',
+      'touchstart',
+      'focus',
+    ];
+    events.forEach((ev) => window.addEventListener(ev, resetTimer, { passive: true }));
+    resetTimer();
+    return () => {
+      clearTimeout(timer);
+      events.forEach((ev) => window.removeEventListener(ev, resetTimer));
+    };
+  }, [autoLockMinutes, onLock]);
+
+  // Live RFC 6238 TOTP ticker (runs only when at least one entry has a 2FA secret)
+  useEffect(() => {
+    const totpEntries = entries.filter((e) => e.totpSecret);
+    if (totpEntries.length === 0) {
+      setTotpCodes({});
+      return;
+    }
+    let cancelled = false;
+    const refreshCodes = async () => {
+      const next: Record<string, { code: string; remaining: number; period: number }> = {};
+      const now = Date.now();
+      for (const e of totpEntries) {
+        if (!e.totpSecret) continue;
+        try {
+          const res = await generateTotpCode(e.totpSecret, now);
+          if (res) next[e.id] = res;
+        } catch {
+          // Ignore malformed secret
+        }
+      }
+      if (!cancelled) setTotpCodes(next);
+    };
+    refreshCodes();
+    const interval = setInterval(refreshCodes, 1000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [entries]);
+
+  const runLocalHealthAudit = async () => {
+    setIsScanningHealth(true);
+    try {
+      const passwordEntries = entries.filter((e) => e.type === 'password');
+      const weak: PasswordEntry[] = [];
+      const old: PasswordEntry[] = [];
+      const bySecret = new Map<string, PasswordEntry[]>();
+
+      for (const e of passwordEntries) {
+        if (isPasswordOld(e)) old.push(e);
+        let plain = e.plaintextPassword || '';
+        if (!plain && e.encryptedPassword?.ciphertext && e.encryptedPassword?.iv) {
+          try {
+            plain = await decryptData(e.encryptedPassword.ciphertext, e.encryptedPassword.iv, cryptoKey);
+          } catch {
+            continue;
+          }
+        }
+        if (!plain) continue;
+        const classes =
+          (/[a-z]/.test(plain) ? 1 : 0) +
+          (/[A-Z]/.test(plain) ? 1 : 0) +
+          (/[0-9]/.test(plain) ? 1 : 0) +
+          (/[^a-zA-Z0-9]/.test(plain) ? 1 : 0);
+        if (plain.length < 10 || classes < 3) {
+          weak.push(e);
+        }
+        const list = bySecret.get(plain) || [];
+        list.push(e);
+        bySecret.set(plain, list);
+      }
+
+      const reused: PasswordEntry[] = [];
+      for (const list of bySecret.values()) {
+        if (list.length > 1) reused.push(...list);
+      }
+
+      const total = passwordEntries.length;
+      const issueCount = new Set([...weak, ...reused, ...old].map((e) => e.id)).size;
+      const score = total === 0 ? 100 : Math.max(0, Math.round(((total - issueCount) / total) * 100));
+      setHealthReport({ score, total, weak, reused, old });
+    } finally {
+      setIsScanningHealth(false);
+    }
+  };
 
   // Listen for Auto-Save (password, card, subscription) and tray lock events once vault is loaded
   useEffect(() => {
@@ -566,6 +684,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     userName?: string;
     baseCurrency?: string;
     language?: string;
+    autoLockMinutes?: number;
     customCategories?: CustomCategory[];
   }) => {
     if (!isVaultLoaded || !vaultFileRef.current) {
@@ -953,6 +1072,9 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       category: newCategory || 'other',
       encryptedPassword: encrypted || { ciphertext: '', iv: '' },
       lastModified: Date.now(),
+      ...(type === 'password' && newTotpSecret.trim() && parseTotpInput(newTotpSecret)
+        ? { totpSecret: newTotpSecret.trim() }
+        : {}),
       ...(type === 'subscription' && {
         cost: subCost,
         currency: subCurrency,
@@ -987,6 +1109,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     setNewTitle('');
     setNewUsername('');
     setNewPassword('');
+    setNewTotpSecret('');
     setNewCategory('social');
     setIsAddingCategoryModal(false);
     setModalCategoryInput('');
@@ -1005,6 +1128,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     setNewTitle(entry.title);
     setNewUsername(entry.username);
     setNewPassword('');
+    setNewTotpSecret(entry.totpSecret || '');
     setNewCategory(entry.category || 'other');
     setIsAddingCategoryModal(false);
     setModalCategoryInput('');
@@ -1562,6 +1686,117 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 width="160px"
               />
             </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--border-subtle)' }}>
+              <div>
+                <h4 style={{ margin: 0, fontSize: '16px' }}>Auto-Lock (Inactivity)</h4>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '13px', margin: 0 }}>
+                  Automatically locks vault and wipes RAM after inactivity.
+                </p>
+              </div>
+              <CustomDropdown
+                options={[
+                  { value: '5', label: '5 min' },
+                  { value: '15', label: '15 min' },
+                  { value: '30', label: '30 min' },
+                  { value: '60', label: '60 min' },
+                  { value: '0', label: 'Off' }
+                ]}
+                value={String(autoLockMinutes)}
+                onChange={(val) => {
+                  const mins = Number(val);
+                  setAutoLockMinutes(mins);
+                  saveVaultPatch({ autoLockMinutes: mins });
+                }}
+                width="160px"
+              />
+            </div>
+          </div>
+
+          <div className="glass-panel flex-col gap-4" style={{ padding: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
+              <div>
+                <h3 style={{ fontSize: '18px', margin: 0 }}>Vault Security Health (100% Offline)</h3>
+                <p style={{ margin: '4px 0 0 0', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+                  Detects weak, reused, and 90+ day old passwords locally in RAM.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="neon-btn primary"
+                disabled={isScanningHealth}
+                onClick={runLocalHealthAudit}
+                style={{ padding: '9px 16px', fontSize: '13px' }}
+              >
+                {isScanningHealth ? '...' : 'Scan Vault'}
+              </button>
+            </div>
+
+            {healthReport && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }}>
+                  <div style={{ padding: '12px', borderRadius: '10px', background: 'rgba(52, 211, 153, 0.08)', border: '1px solid rgba(52, 211, 153, 0.25)' }}>
+                    <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>Security Score</div>
+                    <div style={{ fontSize: '22px', fontWeight: 700, color: healthReport.score >= 80 ? '#34d399' : healthReport.score >= 50 ? '#fbbf24' : '#f87171' }}>
+                      {healthReport.score}%
+                    </div>
+                  </div>
+                  <div style={{ padding: '12px', borderRadius: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border-subtle)' }}>
+                    <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>Weak</div>
+                    <div style={{ fontSize: '20px', fontWeight: 600, color: healthReport.weak.length > 0 ? '#f87171' : '#34d399' }}>
+                      {healthReport.weak.length}
+                    </div>
+                  </div>
+                  <div style={{ padding: '12px', borderRadius: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border-subtle)' }}>
+                    <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>Reused</div>
+                    <div style={{ fontSize: '20px', fontWeight: 600, color: healthReport.reused.length > 0 ? '#fbbf24' : '#34d399' }}>
+                      {healthReport.reused.length}
+                    </div>
+                  </div>
+                  <div style={{ padding: '12px', borderRadius: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border-subtle)' }}>
+                    <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>90+ Days Old</div>
+                    <div style={{ fontSize: '20px', fontWeight: 600, color: healthReport.old.length > 0 ? '#fbbf24' : '#34d399' }}>
+                      {healthReport.old.length}
+                    </div>
+                  </div>
+                </div>
+
+                {(healthReport.weak.length > 0 || healthReport.reused.length > 0) && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {Array.from(new Map([...healthReport.weak, ...healthReport.reused].map((e) => [e.id, e])).values())
+                      .slice(0, 8)
+                      .map((entry) => (
+                        <div
+                          key={entry.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '8px 12px',
+                            borderRadius: '8px',
+                            background: 'rgba(255,255,255,0.03)',
+                            border: '1px solid var(--border-subtle)',
+                            fontSize: '13px',
+                          }}
+                        >
+                          <span>
+                            <strong>{entry.title}</strong>
+                            {entry.username ? ` · ${entry.username}` : ''}
+                          </span>
+                          <button
+                            type="button"
+                            className="neon-btn"
+                            style={{ padding: '5px 10px', fontSize: '12px' }}
+                            onClick={() => openEditModal(entry)}
+                          >
+                            {t('edit')}
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="glass-panel flex-col gap-4" style={{ padding: '24px' }}>
@@ -2411,6 +2646,38 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   {entry.username}
                 </p>
               )}
+              {entry.totpSecret && totpCodes[entry.id] && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const code = totpCodes[entry.id].code;
+                    navigator.clipboard.writeText(code);
+                    showToast(`2FA ${formatTotpCode(code)} ${t('toast_copied')}`);
+                    setTimeout(() => {
+                      navigator.clipboard.writeText('').catch(() => {});
+                    }, 30000);
+                  }}
+                  style={{
+                    marginTop: '8px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '4px 10px',
+                    borderRadius: '8px',
+                    border: '1px solid rgba(52, 211, 153, 0.35)',
+                    background: 'rgba(52, 211, 153, 0.08)',
+                    color: '#34d399',
+                    fontSize: '12.5px',
+                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                  title="2FA TOTP — Click to copy (auto-clears in 30s)"
+                >
+                  <span>2FA: {formatTotpCode(totpCodes[entry.id].code)}</span>
+                  <span style={{ opacity: 0.75, fontSize: '11px' }}>{totpCodes[entry.id].remaining}s</span>
+                </button>
+              )}
             </div>
             
             <div className="flex-center gap-2">
@@ -2869,6 +3136,21 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   >
                     {t("generate")}
                   </button>
+                  <input
+                    type="text"
+                    placeholder="2FA / TOTP Secret (optional — Base32 or otpauth://...)"
+                    value={newTotpSecret}
+                    onChange={(e) => setNewTotpSecret(e.target.value)}
+                    className="neon-input"
+                    style={{
+                      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                      fontSize: '12.5px',
+                      borderColor:
+                        newTotpSecret.trim() && !parseTotpInput(newTotpSecret)
+                          ? 'var(--accent-danger)'
+                          : undefined,
+                    }}
+                  />
                 </>
               )}
 
