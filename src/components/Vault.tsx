@@ -35,6 +35,9 @@ const safeImpactFeedback = async (style: string) => {
 
 import {
   changeLocalAccountEmail,
+  BACKUP_FORMAT,
+  createBackup,
+  readBackup,
   applyEntryWrite,
   changeLocalAccountPassword,
   changeLocalMasterPassword,
@@ -274,10 +277,8 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   const decryptEntryFromCloud = async (entryId: string, raw: EncryptedEntryDoc): Promise<PasswordEntry> => {
     const decryptedJson = await decryptData(raw.ciphertext, raw.iv, cryptoKey);
     const parsed = JSON.parse(decryptedJson) as PasswordEntry;
-    return {
-      ...parsed,
-      id: parsed.id || entryId
-    };
+    if (typeof parsed?.title !== 'string' || (parsed.id && parsed.id !== entryId)) throw new Error('Invalid entry');
+    return { ...parsed, plaintextPassword: undefined, id: entryId };
   };
 
   const fetchVault = async () => {
@@ -299,6 +300,8 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       const effectiveVault = await readVaultFile(userId);
       if (!effectiveVault) throw new Error(t('toast_vault_read_err'));
 
+      if (!effectiveVault.keyCheck || await decryptData(effectiveVault.keyCheck.ciphertext,
+        effectiveVault.keyCheck.iv, cryptoKey) !== 'AEGIS_KEY_VALID_V2') throw new Error('ERR_WRONG_VAULT_PASS');
       vaultFileRef.current = effectiveVault;
       setUserName(effectiveVault.userName || '');
       setAutoLockMinutes(
@@ -332,7 +335,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
         }
       }
 
-      if (Object.keys(encryptedMap).length > 0) {
+      if (!failedCount && Object.keys(encryptedMap).length > 0) {
         writeLocalBackup(encryptedMap);
       }
 
@@ -746,7 +749,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     };
   }, [cryptoKey, userId, isVaultLoaded]);
 
-  const saveMultipleEntries = (entriesToSave: PasswordEntry[]) => serializeWrite(async () => {
+  const saveMultipleEntries = (entriesToSave: PasswordEntry[], categories?: CustomCategory[]) => serializeWrite(async () => {
     if (!isVaultLoaded || !vaultFileRef.current) {
       alert(t('toast_vault_not_loaded'));
       return false;
@@ -760,11 +763,15 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
         nextEntriesMap[entry.id] = await encryptEntryForCloud(entry);
       }
 
+      const existing = vaultFileRef.current.customCategories || [];
+      const merged = [...existing, ...(categories ?? []).filter(c => !existing.some(item => item.id === c.id))];
       await persistVaultFile({
         ...vaultFileRef.current,
+        ...(categories ? { customCategories: merged } : {}),
         entries: nextEntriesMap,
         updatedAt: Date.now()
       });
+      if (categories) setCustomCategories(merged);
 
       setEntries(prev => {
         const byId = new Map(prev.map(e => [e.id, e]));
@@ -847,7 +854,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
         failed += 1;
       }
     }
-    if (restored.length === 0) {
+    if (failed || restored.length === 0) {
       alert(t('toast_backup_decrypt_err'));
       return;
     }
@@ -870,19 +877,14 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
 
     const dateStamp = new Date().toISOString().replace(/:/g, '-');
     const filename = `aegis-${userId}-${dateStamp}-${crypto.randomUUID()}.json`;
-    const payload = JSON.stringify(
-      {
-        appName: "Aegis Vault",
-        format: "aegis-encrypted-v2",
-        exportedAt: new Date().toISOString(),
-        totalEntries: Object.keys(entriesMap).length,
-        customCategories: vault.customCategories,
-        encryptedEntries: entriesMap
-      },
-      null,
-      2
-    );
-
+    let payload: string;
+    try {
+      if (decryptionFailedCount) throw new Error(t('toast_backup_decrypt_err'));
+      payload = await createBackup(vault, cryptoKey);
+    } catch {
+      showToast(t('toast_backup_decrypt_err'));
+      return;
+    }
     try {
       const { invoke } = await import('@tauri-apps/api/core');
       const savedPath = await invoke<string>('save_encrypted_backup', {
@@ -1298,6 +1300,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     try {
       const content = await file.text();
       const newImported: PasswordEntry[] = [];
+      let restoredCategories: CustomCategory[] | undefined;
 
       const autoCategory = (title: string, url: string, folder?: string): string => {
         const combined = `${title} ${url} ${folder || ''}`.toLowerCase();
@@ -1313,17 +1316,19 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       // 1. JSON parsing
       if (file.name.endsWith('.json') || content.trim().startsWith('{') || content.trim().startsWith('[')) {
         const parsed = JSON.parse(content);
-        if (parsed && parsed.format === 'aegis-encrypted-v2' && parsed.encryptedEntries && typeof parsed.encryptedEntries === 'object') {
-          for (const [entryId, encDoc] of Object.entries(parsed.encryptedEntries as Record<string, EncryptedEntryDoc>)) {
-            try {
-              const decrypted = await decryptEntryFromCloud(entryId, encDoc);
-              newImported.push(decrypted);
-            } catch (e) {
-              console.error("Encrypted backup entry decryption failed:", entryId, e);
+        const isBackup = parsed?.format === BACKUP_FORMAT || parsed?.format === 'aegis-encrypted-v2';
+        if (isBackup) {
+          const backup = await readBackup(content, cryptoKey);
+          restoredCategories = backup.customCategories;
+          for (const [entryId, encDoc] of Object.entries(backup.entries)) {
+            const entry = await decryptEntryFromCloud(entryId, encDoc);
+            if (entry.encryptedPassword?.ciphertext) {
+              await decryptData(entry.encryptedPassword.ciphertext, entry.encryptedPassword.iv, cryptoKey);
             }
+            newImported.push(entry);
           }
         }
-        const items = Array.isArray(parsed) ? parsed : (parsed.entries || parsed.items || []);
+        const items = isBackup ? [] : Array.isArray(parsed) ? parsed : (parsed.entries || parsed.items || []);
         for (const item of items) {
           if (item.login && item.name) {
             const plainPassword = item.login.password || '';
@@ -1402,7 +1407,13 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       }
 
       if (newImported.length > 0) {
-        const ok = await saveMultipleEntries(newImported);
+        // Imports must not replace a newer record sharing the same ID.
+        const ids = new Set(Object.keys(vaultFileRef.current?.entries || {}));
+        for (const entry of newImported) {
+          if (ids.has(entry.id) || Object.hasOwn(Object.prototype, entry.id)) entry.id = crypto.randomUUID();
+          ids.add(entry.id);
+        }
+        const ok = await saveMultipleEntries(newImported, restoredCategories);
         if (ok) {
           tryHaptic(() => safeNotificationFeedback('success'));
           showToast(`✅ ${newImported.length} ${t("import_success") || "şifre başarıyla içe aktarıldı!"}`);

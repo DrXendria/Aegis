@@ -417,6 +417,84 @@ export async function verifyOrInitMasterKey(
   return { valid: true, recoveryKey };
 }
 
+async function rekeyEntries(entries: LocalVaultFile['entries'], oldKey: CryptoKey, newKey: CryptoKey) {
+  const reencryptedEntries: Record<string, EncryptedEntryDoc> = {};
+
+  for (const [entryId, doc] of Object.entries(entries)) {
+    const outerJson = await decryptData(doc.ciphertext, doc.iv, oldKey);
+    const parsed = JSON.parse(outerJson);
+    if (typeof parsed?.title !== 'string' || (parsed.id && parsed.id !== entryId)) throw new Error('ERR_STORE_DAMAGED');
+    delete parsed.plaintextPassword;
+
+    if (parsed.encryptedPassword?.ciphertext && parsed.encryptedPassword?.iv) {
+      const plainSecret = await decryptData(
+        parsed.encryptedPassword.ciphertext,
+        parsed.encryptedPassword.iv,
+        oldKey
+      );
+      parsed.encryptedPassword = await encryptData(plainSecret, newKey);
+    }
+
+    const newOuter = await encryptData(JSON.stringify(parsed), newKey);
+    reencryptedEntries[entryId] = {
+      v: 2,
+      ciphertext: newOuter.ciphertext,
+      iv: newOuter.iv,
+      updatedAt: Date.now(),
+    };
+  }
+
+  return reencryptedEntries;
+}
+
+export const BACKUP_FORMAT = 'aegis-encrypted-v3';
+
+export async function createBackup(vault: Pick<LocalVaultFile, 'accountId' | 'entries' | 'customCategories'>, key: CryptoKey) {
+  const { accountId, entries, customCategories } = vault;
+  const payload = JSON.stringify({
+    accountId, format: BACKUP_FORMAT, customCategories, encryptedEntries: entries,
+    totalEntries: Object.keys(entries).length, exportedAt: new Date().toISOString(),
+  });
+  const sealed = await encryptData(payload, key);
+  return JSON.stringify({ format: BACKUP_FORMAT, accountId, ...sealed });
+}
+
+export async function readBackup(raw: string, key: CryptoKey) {
+  const envelope = JSON.parse(raw);
+  let data = envelope;
+  if (envelope?.format === BACKUP_FORMAT) {
+    data = JSON.parse(await decryptData(envelope.ciphertext, envelope.iv, key));
+    if (data.accountId !== envelope.accountId || data.format !== BACKUP_FORMAT) throw new Error('ERR_STORE_DAMAGED');
+  } else if (envelope?.format !== 'aegis-encrypted-v2') {
+    throw new Error('Unsupported backup version');
+  }
+  const entries: LocalVaultFile['entries'] = data.encryptedEntries;
+  if (!entries || Array.isArray(entries) || typeof entries !== 'object' ||
+      Object.keys(entries).length !== data.totalEntries) throw new Error('ERR_STORE_DAMAGED');
+  const customCategories: CustomCategory[] = (data.customCategories ?? []).map((c: CustomCategory | string) => {
+    if (typeof c === 'string') return { id: c, name: c };
+    if (typeof c?.id !== 'string' || typeof c.name !== 'string') throw new Error('ERR_STORE_DAMAGED');
+    return c;
+  });
+  return { entries, customCategories };
+}
+
+// Portable transfer produces an import file only. Never changes either vault.
+export async function transferBackup(raw: string, originalPassword: string,
+  target: LocalVaultFile, targetPassword: string, legacyAccountId?: string) {
+  const envelope = JSON.parse(raw);
+  const sourceId = envelope.format === BACKUP_FORMAT ? envelope.accountId : legacyAccountId;
+  if (typeof sourceId !== 'string' || !sourceId || !target.keyCheck || target.format !== 'aegis-local-v2')
+    throw new Error('Missing source account ID or invalid destination vault');
+  const sourceKey = await deriveKeyFromMasterPassword(originalPassword, deriveSaltForAccountId(sourceId));
+  const source = await readBackup(raw, sourceKey);
+  const destKey = await deriveKeyFromMasterPassword(targetPassword, deriveSaltForAccountId(target.accountId));
+  if (await decryptData(target.keyCheck.ciphertext, target.keyCheck.iv, destKey) !== KEY_CHECK_SENTINEL)
+    throw new Error('ERR_WRONG_VAULT_PASS');
+  const entries = await rekeyEntries(source.entries, sourceKey, destKey);
+  return createBackup({ accountId: target.accountId, entries, customCategories: source.customCategories }, destKey);
+}
+
 export async function recoverMasterPasswordWithRecoveryKey(
   accountId: string,
   recoveryKeyInput: string,
@@ -447,30 +525,7 @@ export async function recoverMasterPasswordWithRecoveryKey(
   const salt = deriveSaltForAccountId(accountId);
   const newKey = await deriveKeyFromMasterPassword(newMasterPassword, salt, false);
   const newKeyExtractable = await deriveKeyFromMasterPassword(newMasterPassword, salt, true);
-  const reencryptedEntries: Record<string, EncryptedEntryDoc> = {};
-
-  for (const [entryId, doc] of Object.entries(vault.entries || {})) {
-    const outerJson = await decryptData(doc.ciphertext, doc.iv, oldKey);
-    const parsed = JSON.parse(outerJson);
-
-    if (parsed.encryptedPassword?.ciphertext && parsed.encryptedPassword?.iv) {
-      const plainSecret = await decryptData(
-        parsed.encryptedPassword.ciphertext,
-        parsed.encryptedPassword.iv,
-        oldKey
-      );
-      parsed.encryptedPassword = await encryptData(plainSecret, newKey);
-    }
-
-    const newOuter = await encryptData(JSON.stringify(parsed), newKey);
-    reencryptedEntries[entryId] = {
-      v: 2,
-      ciphertext: newOuter.ciphertext,
-      iv: newOuter.iv,
-      updatedAt: Date.now(),
-    };
-  }
-
+  const reencryptedEntries = await rekeyEntries(vault.entries, oldKey, newKey);
   const newKeyCheck = await encryptData(KEY_CHECK_SENTINEL, newKey);
   const newWrapped = await wrapVaultKeyWithRecoveryKey(newKeyExtractable, recoveryKeyInput);
 
@@ -640,30 +695,7 @@ export async function changeLocalMasterPassword(
 
   const newKey = await deriveKeyFromMasterPassword(newMasterPassword, salt, false);
   const newKeyExtractable = await deriveKeyFromMasterPassword(newMasterPassword, salt, true);
-  const reencryptedEntries: Record<string, EncryptedEntryDoc> = {};
-
-  for (const [entryId, doc] of Object.entries(vault.entries || {})) {
-    const outerJson = await decryptData(doc.ciphertext, doc.iv, oldKey);
-    const parsed = JSON.parse(outerJson);
-
-    if (parsed.encryptedPassword?.ciphertext && parsed.encryptedPassword?.iv) {
-      const plainSecret = await decryptData(
-        parsed.encryptedPassword.ciphertext,
-        parsed.encryptedPassword.iv,
-        oldKey
-      );
-      parsed.encryptedPassword = await encryptData(plainSecret, newKey);
-    }
-
-    const newOuter = await encryptData(JSON.stringify(parsed), newKey);
-    reencryptedEntries[entryId] = {
-      v: 2,
-      ciphertext: newOuter.ciphertext,
-      iv: newOuter.iv,
-      updatedAt: Date.now(),
-    };
-  }
-
+  const reencryptedEntries = await rekeyEntries(vault.entries, oldKey, newKey);
   const newKeyCheck = await encryptData(KEY_CHECK_SENTINEL, newKey);
   const newRecoveryKey = generateRecoveryKey();
   const newWrapped = await wrapVaultKeyWithRecoveryKey(newKeyExtractable, newRecoveryKey);
