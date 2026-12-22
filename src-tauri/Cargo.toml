@@ -33,3 +33,9 @@ keyring = { version = "3.6.3", features = ["apple-native", "windows-native", "sy
 
 [target.'cfg(target_os = "ios")'.dependencies]
 tauri-plugin-keystore = "=2.1.0-alpha.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+dbus = "0.9"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_StationsAndDesktops"] }

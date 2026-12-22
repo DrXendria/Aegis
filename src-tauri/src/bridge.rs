@@ -60,6 +60,7 @@ pub struct BridgeInfo {
 }
 
 pub struct BridgeState {
+    pub session: crate::session::Session,
     pub token: String,
     pub unlocked: bool,
     pub account_id: String,
@@ -257,7 +258,7 @@ fn save_and_reply(
     let request_id = generate_token();
     let (tx, rx) = std::sync::mpsc::channel();
     if let Ok(mut guard) = state.lock() {
-        if !guard.unlocked || guard.account_id != account {
+        if !guard.unlocked || guard.session.expired() || guard.account_id != account {
             write_json(stream, "409 Conflict", origin, r#"{"error":"Vault changed"}"#);
             return;
         }
@@ -327,7 +328,8 @@ fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle
     if method == "GET" && path == "/health" {
         let (unlocked, account) = state.lock().map(|s| {
             let paired = provided_token.as_deref() == Some(s.token.as_str());
-            (s.unlocked, (paired && s.unlocked).then(|| s.account_id.clone()))
+            let unlocked = s.unlocked && !s.session.expired();
+            (unlocked, (paired && unlocked).then(|| s.account_id.clone()))
         }).unwrap_or_default();
         let body = serde_json::json!({
             "ok": true,
@@ -350,7 +352,7 @@ fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle
         return;
     }
 
-    if !guard.unlocked {
+    if !guard.unlocked || guard.session.expired() {
         write_json(&mut stream, "423 Locked", origin.as_deref(), r#"{"error":"Vault is locked"}"#);
         return;
     }

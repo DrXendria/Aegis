@@ -1,3 +1,4 @@
+import { copySecret, openSession, watchSession } from '../session';
 import { forgetDeviceKey } from '../deviceKey';
 import { credentialHost, parseCsvRows } from '../credentialData';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
@@ -352,19 +353,21 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     fetchVault();
   }, [userId, cryptoKey]);
 
-  // Sync unlocked password entries to local browser-extension bridge (RAM only)
+  const [sessionId, setSessionId] = useState('');
+  useEffect(() => openSession(info => {
+    setBridgeToken(info.token);
+    setBridgePort(info.port);
+    setSessionId(info.sessionId);
+  }, onLock), [userId, onLock]);
+
+  // Publish only to this instance of the unlocked session.
   useEffect(() => {
-    if (!isVaultLoaded) return;
+    if (!isVaultLoaded || !sessionId) return;
     let cancelled = false;
     (async () => {
       try {
         const { invoke } = await import('@tauri-apps/api/core');
         if (cancelled) return;
-        const info = await invoke<{ port: number; token: string }>('get_bridge_info');
-        if (!cancelled) {
-          setBridgeToken(info.token);
-          setBridgePort(info.port);
-        }
         const bridgeEntries = (
           await Promise.all(
             entries
@@ -422,7 +425,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
         ).filter((item): item is NonNullable<typeof item> => item !== null);
 
         if (!cancelled) {
-          await invoke('sync_bridge_vault', { accountId: userId, entries: bridgeEntries, cards: bridgeCards });
+          await invoke('sync_bridge_vault', { sessionId, accountId: userId, entries: bridgeEntries, cards: bridgeCards });
         }
       } catch (err) {
         console.warn('[Aegis Bridge] sync skipped:', err);
@@ -431,42 +434,9 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     return () => {
       cancelled = true;
     };
-  }, [entries, isVaultLoaded, cryptoKey]);
+  }, [entries, isVaultLoaded, cryptoKey, userId, sessionId]);
 
-  // Clear bridge RAM cache when vault locks or unmounts
-  useEffect(() => {
-    return () => {
-      import('@tauri-apps/api/core')
-        .then(({ invoke }) => invoke('clear_bridge_vault'))
-        .catch(() => {});
-    };
-  }, []);
-
-  // Inactivity Auto-Lock timer (wipes RAM & bridge cache automatically)
-  useEffect(() => {
-    if (!autoLockMinutes || autoLockMinutes <= 0) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const resetTimer = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        onLock();
-      }, autoLockMinutes * 60 * 1000);
-    };
-    const events: Array<keyof WindowEventMap> = [
-      'mousemove',
-      'mousedown',
-      'keydown',
-      'scroll',
-      'touchstart',
-      'focus',
-    ];
-    events.forEach((ev) => window.addEventListener(ev, resetTimer, { passive: true }));
-    resetTimer();
-    return () => {
-      clearTimeout(timer);
-      events.forEach((ev) => window.removeEventListener(ev, resetTimer));
-    };
-  }, [autoLockMinutes, onLock]);
+  useEffect(() => watchSession(autoLockMinutes, onLock), [autoLockMinutes, onLock]);
 
   // Live RFC 6238 TOTP ticker (runs only when at least one entry has a 2FA secret)
   useEffect(() => {
@@ -1031,17 +1001,9 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       }
     }
     if (textToCopy) {
-      await navigator.clipboard.writeText(textToCopy);
+      await copySecret(textToCopy);
       tryHaptic(() => safeImpactFeedback('light'));
       showToast(t("copied_toast") || "Şifre panoya kopyalandı! (30 sn sonra temizlenecek)");
-      setTimeout(async () => {
-        try {
-          const current = await navigator.clipboard.readText();
-          if (current === textToCopy) {
-            await navigator.clipboard.writeText('');
-          }
-        } catch {}
-      }, 30000);
     }
   };
 
@@ -1069,7 +1031,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
         });
       } catch {}
     } else {
-      await navigator.clipboard.writeText(textData);
+      await copySecret(textData);
       showToast(t('toast_details_copied'));
     }
   };
@@ -2029,7 +1991,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                     type="button"
                     className="neon-btn"
                     style={{ padding: '6px 12px', fontSize: '12px' }}
-                    onClick={() => navigator.clipboard.writeText(generatedRecoveryKey)}
+                    onClick={() => copySecret(generatedRecoveryKey)}
                   >
                     {t('rec_copy_btn')}
                   </button>
@@ -2100,7 +2062,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   className="neon-btn primary"
                   style={{ padding: '10px 16px', whiteSpace: 'nowrap' }}
                   onClick={() => {
-                    navigator.clipboard.writeText(bridgeToken);
+                    copySecret(bridgeToken);
                     setBridgeCopied(true);
                     setTimeout(() => setBridgeCopied(false), 1800);
                   }}
@@ -2641,11 +2603,8 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   type="button"
                   onClick={() => {
                     const code = totpCodes[entry.id].code;
-                    navigator.clipboard.writeText(code);
+                    copySecret(code);
                     showToast(`2FA ${formatTotpCode(code)} ${t('toast_copied')}`);
-                    setTimeout(() => {
-                      navigator.clipboard.writeText('').catch(() => {});
-                    }, 30000);
                   }}
                   style={{
                     marginTop: '8px',

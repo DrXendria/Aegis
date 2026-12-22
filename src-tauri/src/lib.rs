@@ -1,5 +1,6 @@
 mod bridge;
 mod device;
+mod session;
 mod storage;
 
 use bridge::{BridgeCard, BridgeEntry, BridgeInfo, BridgeState, SharedBridgeState, BRIDGE_PORT};
@@ -43,8 +44,13 @@ fn save_encrypted_backup(
 }
 
 #[tauri::command]
-fn get_bridge_info(state: State<SharedBridgeState>) -> Result<BridgeInfo, String> {
-    let guard = state.lock().map_err(|_| "Bridge lock failed".to_string())?;
+fn get_bridge_info(
+    session_id: String,
+    state: State<SharedBridgeState>,
+) -> Result<BridgeInfo, String> {
+    let mut guard = state.lock().map_err(|_| "Bridge lock failed".to_string())?;
+    guard.lock_vault();
+    guard.session.begin(session_id);
     Ok(BridgeInfo {
         port: BRIDGE_PORT,
         token: guard.token.clone(),
@@ -54,11 +60,15 @@ fn get_bridge_info(state: State<SharedBridgeState>) -> Result<BridgeInfo, String
 #[tauri::command]
 fn sync_bridge_vault(
     state: State<SharedBridgeState>,
+    session_id: String,
     account_id: String,
     entries: Vec<BridgeEntry>,
     cards: Option<Vec<BridgeCard>>,
 ) -> Result<(), String> {
     let mut guard = state.lock().map_err(|_| "Bridge lock failed".to_string())?;
+    if !guard.session.valid(&session_id) {
+        return Err("Inactive session".into());
+    }
     guard.account_id = account_id;
     guard.entries = entries;
     if let Some(card_list) = cards {
@@ -78,13 +88,11 @@ fn confirm_bridge_save(state: State<SharedBridgeState>, request_id: String, save
 }
 
 #[tauri::command]
-fn clear_bridge_vault(state: State<SharedBridgeState>) -> Result<(), String> {
+fn clear_bridge_vault(session_id: String, state: State<SharedBridgeState>) -> Result<(), String> {
     let mut guard = state.lock().map_err(|_| "Bridge lock failed".to_string())?;
-    guard.entries.clear();
-    guard.cards.clear();
-    guard.account_id.clear();
-    guard.pending.clear();
-    guard.unlocked = false;
+    if guard.session.id.as_deref() == Some(&session_id) {
+        guard.lock_vault();
+    }
     Ok(())
 }
 
@@ -117,6 +125,7 @@ pub fn run() {
                 let token = bridge::load_or_create_token(&handle);
                 let shared: SharedBridgeState = Arc::new(Mutex::new(BridgeState {
                     token,
+                    session: Default::default(),
                     unlocked: false,
                     account_id: String::new(),
                     pending: Default::default(),
@@ -124,11 +133,13 @@ pub fn run() {
                     cards: Vec::new(),
                 }));
                 app.manage(Arc::clone(&shared));
+                session::monitor(handle.clone(), Arc::clone(&shared));
                 bridge::start_bridge_server(handle, shared);
             }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            session::heartbeat,
             device::device_key,
             storage::read_local_file,
             storage::write_local_file,

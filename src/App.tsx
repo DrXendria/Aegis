@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Login from './components/Login';
 import Vault from './components/Vault';
@@ -14,10 +14,10 @@ function App() {
     setAccount(unlockedAccount);
   };
 
-  const handleLock = () => {
+  const handleLock = useCallback(() => {
     setCryptoKey(null);
     setAccount(null);
-  };
+  }, []);
 
   return (
     <>

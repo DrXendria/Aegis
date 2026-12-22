@@ -1,3 +1,4 @@
+import { copySecret } from '../session';
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -282,7 +283,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
   const handleCopyRecoveryKey = async () => {
     if (!pendingRecovery) return;
     try {
-      await navigator.clipboard.writeText(pendingRecovery.recoveryKey);
+      await copySecret(pendingRecovery.recoveryKey);
       setRecoveryCopied(true);
       setTimeout(() => setRecoveryCopied(false), 2000);
     } catch {
