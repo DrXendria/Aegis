@@ -128,7 +128,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
       }
     };
     fetchName();
-  }, [activeAccount]);
+  }, [activeAccount, i18n]);
 
   const [masterPassword, setMasterPassword] = useState('');
   const [showMasterPassword, setShowMasterPassword] = useState(false);

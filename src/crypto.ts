@@ -190,7 +190,7 @@ export const decryptData = async (ciphertextBase64: string, ivBase64: string, ke
 
     const dec = new TextDecoder();
     return dec.decode(decryptedBuf);
-  } catch (error) {
+  } catch {
     throw new Error("Invalid password or corrupted data.");
   }
 };

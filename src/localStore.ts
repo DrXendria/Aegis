@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core';
 import {
   decryptData,
   deriveKeyFromMasterPassword,
@@ -90,7 +91,6 @@ const isTauriRuntime = () =>
 
 async function readLocalText(filename: string): Promise<string | null> {
   if (isTauriRuntime()) {
-    const { invoke } = await import('@tauri-apps/api/core');
     return invoke<string | null>('read_local_file', { filename });
   }
   restoreInterruptedChange();
@@ -101,7 +101,6 @@ const recoveredFiles = new Set<string>();
 
 async function writeLocalText(filename: string, content: string): Promise<void> {
   if (isTauriRuntime()) {
-    const { invoke } = await import('@tauri-apps/api/core');
     await invoke<void>('write_local_file', { filename, content, preserveBackup: recoveredFiles.has(filename) });
     recoveredFiles.delete(filename);
     return;
@@ -117,7 +116,6 @@ async function writeLocalText(filename: string, content: string): Promise<void> 
 export async function getVaultStorageDir(): Promise<string | null> {
   if (!isTauriRuntime()) return null;
   try {
-    const { invoke } = await import('@tauri-apps/api/core');
     return await invoke<string>('get_vault_data_dir');
   } catch {
     return null;
@@ -312,7 +310,6 @@ async function commitAccountChange(accountId: string, accounts: LocalAccount[], 
     preserveVault: recoveredFiles.has(filename),
   };
   if (isTauriRuntime()) {
-    const { invoke } = await import('@tauri-apps/api/core');
     await invoke('commit_account_change', { change });
   } else {
     restoreInterruptedChange();

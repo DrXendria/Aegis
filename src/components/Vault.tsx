@@ -1,7 +1,8 @@
+import { invoke } from '@tauri-apps/api/core';
 import { copySecret, openSession, watchSession } from '../session';
 import { forgetDeviceKey } from '../deviceKey';
 import { credentialHost, parseCsvRows } from '../credentialData';
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffectEvent, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { 
   Shield, Plus, Key, LogOut, Copy, Eye, EyeOff, Sun, Moon, 
@@ -104,6 +105,8 @@ interface LocalEncryptedBackup {
   entries: Record<string, EncryptedEntryDoc>;
 }
 
+const timestamp = () => Date.now();
+
 const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onAccountUpdate, onMasterKeyChange }) => {
   const { t, i18n } = useTranslation();
   const [entries, renderEntries] = useState<PasswordEntry[]>([]);
@@ -135,7 +138,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   const [isScanningHealth, setIsScanningHealth] = useState(false); 
   const [showNewPassword, setShowNewPassword] = useState(false);
   
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   const [activeTab, setActiveTab] = useState('all');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [userName, setUserName] = useState('');
@@ -146,12 +149,6 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   const [subDate, setSubDate] = useState('');
 
   const orderedCurrencies = useMemo(() => getOrderedCurrencies(i18n.language), [i18n.language]);
-
-  useEffect(() => {
-    if (!editingId) {
-      setSubCurrency(getDefaultCurrencyForLang(i18n.language));
-    }
-  }, [i18n.language, editingId]);
 
   const [ccNumber, setCcNumber] = useState('');
   const [ccExpiry, setCcExpiry] = useState('');
@@ -188,7 +185,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     };
     
     const initialTheme = mediaQuery.matches ? 'dark' : 'light';
-    setTheme(initialTheme);
+
     document.documentElement.setAttribute('data-theme', initialTheme);
 
     mediaQuery.addEventListener('change', handleChange);
@@ -205,7 +202,14 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   const [vaultLoadError, setVaultLoadError] = useState<string | null>(null);
   const [decryptionFailedCount, setDecryptionFailedCount] = useState(0);
   const [localBackupMeta, setLocalBackupMeta] = useState<{ count: number; savedAt: number } | null>(null);
-  const [diskBackupMeta, setDiskBackupMeta] = useState<{ savedAt: number; path: string } | null>(null);
+  const diskBackupKey = `aegis_disk_backup_${userId}`;
+  const [diskBackupMeta, setDiskBackupMeta] = useState<{ savedAt: number; path: string } | null>(() => {
+    try {
+      const meta = JSON.parse(localStorage.getItem(diskBackupKey) || 'null');
+      if (typeof meta?.savedAt === 'number' && typeof meta.path === 'string') return meta;
+    } catch { /* Invalid metadata will be replaced on backup. */ }
+    return null;
+  });
   const [vaultDirPath, setVaultDirPath] = useState<string | null>(null);
   const vaultFileRef = useRef<LocalVaultFile | null>(null);
   const entriesRef = useRef<PasswordEntry[]>([]);
@@ -216,7 +220,6 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   };
 
   const localBackupKey = `aegis_local_backup_${userId}`;
-  const diskBackupKey = `aegis_disk_backup_${userId}`;
   const TWO_WEEKS_MS = 14 * 24 * 60 * 60 * 1000;
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -249,7 +252,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   const writeLocalBackup = (entriesMap: Record<string, EncryptedEntryDoc>) => {
     try {
       const payload: LocalEncryptedBackup = {
-        savedAt: Date.now(),
+        savedAt: timestamp(),
         entries: entriesMap
       };
       localStorage.setItem(localBackupKey, JSON.stringify(payload));
@@ -263,14 +266,14 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   };
 
   const encryptEntryForCloud = async (entry: PasswordEntry): Promise<EncryptedEntryDoc> => {
-    const { plaintextPassword, ...safeEntry } = entry;
+    const { plaintextPassword: _plaintextPassword, ...safeEntry } = entry;
     const cleanPayload = JSON.parse(JSON.stringify(safeEntry));
     const encrypted = await encryptData(JSON.stringify(cleanPayload), cryptoKey);
     return {
       v: 2,
       ciphertext: encrypted.ciphertext,
       iv: encrypted.iv,
-      updatedAt: Date.now()
+      updatedAt: timestamp()
     };
   };
 
@@ -327,7 +330,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
             v: 2,
             ciphertext: raw.ciphertext,
             iv: raw.iv,
-            updatedAt: raw.updatedAt || Date.now()
+            updatedAt: raw.updatedAt || timestamp()
           };
           try {
             const decrypted = await decryptEntryFromCloud(entryId, raw);
@@ -360,10 +363,12 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     }
   };
 
+  const loadCurrentVault = useEffectEvent(fetchVault);
   useEffect(() => {
-    setIsVaultLoaded(false);
-    fetchVault();
-    return () => { loadGeneration.current++; };
+    let active = true;
+    queueMicrotask(() => { if (active) void loadCurrentVault(); });
+    const cancel = () => { active = false; loadGeneration.current++; };
+    return cancel;
   }, [userId, cryptoKey]);
 
   const [sessionId, setSessionId] = useState('');
@@ -379,7 +384,6 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     let cancelled = false;
     (async () => {
       try {
-        const { invoke } = await import('@tauri-apps/api/core');
         if (cancelled) return;
         const bridgeEntries = (
           await Promise.all(
@@ -456,13 +460,12 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   useEffect(() => {
     const totpEntries = entries.filter((e) => e.totpSecret);
     if (totpEntries.length === 0) {
-      setTotpCodes({});
       return;
     }
     let cancelled = false;
     const refreshCodes = async () => {
       const next: Record<string, { code: string; remaining: number; period: number }> = {};
-      const now = Date.now();
+      const now = timestamp();
       for (const e of totpEntries) {
         if (!e.totpSecret) continue;
         try {
@@ -568,7 +571,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
         ...(patch.baseCurrency !== undefined ? { baseCurrency: patch.baseCurrency } : {}),
         ...(patch.language !== undefined ? { language: patch.language } : {}),
         ...(patch.customCategories !== undefined ? { customCategories: patch.customCategories } : {}),
-        updatedAt: Date.now()
+        updatedAt: timestamp()
       };
       await persistVaultFile(nextVault);
       if (patch.userName !== undefined || patch.language !== undefined) {
@@ -610,6 +613,8 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
 
   const saveSingleEntry = (entry: PasswordEntry) => serializeWrite(() => commitEntry(entry));
 
+  const bridgeWrite = useEffectEvent(serializeWrite);
+  const bridgeCommit = useEffectEvent(commitEntry);
   // Listen for Auto-Save (password, card, subscription) and tray lock events once vault is loaded
   useEffect(() => {
     if (!isVaultLoaded) return;
@@ -623,13 +628,12 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       try {
         const { listen } = await import('@tauri-apps/api/event');
 
-        const { invoke } = await import('@tauri-apps/api/core');
         const listenSave = <T,>(name: string, save: (event: { payload: T & { operation_id?: string } }) => Promise<boolean | undefined>) =>
           listen<{ requestId: string; accountId: string; data: T & { operation_id?: string } }>(name, async ({ payload }) => {
             if (disposed || payload.accountId !== userId) return;
             let saved = false;
             try {
-              saved = await serializeWrite(async () =>
+              saved = await bridgeWrite(async () =>
                 !disposed && await save({ payload: payload.data }) === true
               );
             } catch (error) {
@@ -670,7 +674,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                       ...existingMatch,
                       encryptedPassword,
                       plaintextPassword: undefined,
-                      lastModified: Date.now(),
+                      lastModified: timestamp(),
                     }
                   : {
                       id: `bridge_${payload.operation_id || crypto.randomUUID()}`,
@@ -680,9 +684,9 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                       encryptedPassword,
                       isFavorite: false,
                       category: inferCategoryFromSite(payload.title, 'other'),
-                      lastModified: Date.now(),
+                      lastModified: timestamp(),
                     };
-                return await commitEntry(newEntry, payload.operation_id);
+                return await bridgeCommit(newEntry, payload.operation_id);
               } catch (err) {
                 console.error('Failed to auto-save credential from browser extension:', err);
               }
@@ -712,9 +716,9 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   encryptedPassword,
                   isFavorite: false,
                   category: 'work',
-                  lastModified: Date.now(),
+                  lastModified: timestamp(),
                 };
-                return await commitEntry(newEntry, payload.operation_id);
+                return await bridgeCommit(newEntry, payload.operation_id);
               } catch (err) {
                 console.error('Failed to auto-save card from browser extension:', err);
               }
@@ -746,9 +750,9 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 paymentMethod: payload.payment_method || '',
                 isFavorite: false,
                 category: inferCategoryFromSite(payload.title, 'entertainment'),
-                lastModified: Date.now(),
+                lastModified: timestamp(),
               };
-              return await commitEntry(newEntry, payload.operation_id);
+              return await bridgeCommit(newEntry, payload.operation_id);
             } catch (err) {
               console.error('Failed to auto-save subscription from browser extension:', err);
             }
@@ -763,7 +767,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       disposed = true;
       for (const fn of unlisteners) fn();
     };
-  }, [cryptoKey, userId, isVaultLoaded]);
+  }, [cryptoKey, userId, isVaultLoaded, onLock, i18n.language]);
 
   const saveMultipleEntries = (entriesToSave: PasswordEntry[], categories?: CustomCategory[]) => serializeWrite(async () => {
     if (!isVaultLoaded || !vaultFileRef.current) {
@@ -785,7 +789,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
         ...vaultFileRef.current,
         ...(categories ? { customCategories: merged } : {}),
         entries: nextEntriesMap,
-        updatedAt: Date.now()
+        updatedAt: timestamp()
       });
       if (categories) setCustomCategories(merged);
 
@@ -820,7 +824,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       await persistVaultFile({
         ...vaultFileRef.current,
         entries: nextEntriesMap,
-        updatedAt: Date.now()
+        updatedAt: timestamp()
       });
 
       setEntries(prev => prev.filter(e => e.id !== id));
@@ -842,7 +846,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       await persistVaultFile({
         ...vaultFileRef.current,
         entries: {},
-        updatedAt: Date.now()
+        updatedAt: timestamp()
       });
       setEntries([]);
       writeLocalBackup({});
@@ -902,12 +906,11 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       return;
     }
     try {
-      const { invoke } = await import('@tauri-apps/api/core');
       const savedPath = await invoke<string>('save_encrypted_backup', {
         filename,
         content: payload
       });
-      const meta = { savedAt: Date.now(), path: savedPath };
+      const meta = { savedAt: timestamp(), path: savedPath };
       localStorage.setItem(diskBackupKey, JSON.stringify(meta));
       setDiskBackupMeta(meta);
       showToast(
@@ -929,7 +932,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
         a.download = filename;
         a.click();
         URL.revokeObjectURL(url);
-        const meta = { savedAt: Date.now(), path: filename };
+        const meta = { savedAt: timestamp(), path: filename };
         localStorage.setItem(diskBackupKey, JSON.stringify(meta));
         setDiskBackupMeta(meta);
         showToast(`💾 ${t('toast_backup_downloaded')}`);
@@ -939,18 +942,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     }
   };
 
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(diskBackupKey);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed.savedAt === 'number') {
-          setDiskBackupMeta(parsed);
-        }
-      }
-    } catch {}
-  }, [diskBackupKey]);
-
+  const autoBackup = useEffectEvent(() => saveEncryptedBackupToDisk(true));
   // Automatically create an encrypted backup on disk every 2 weeks when vault has entries
   useEffect(() => {
     if (!isVaultLoaded || entries.length === 0) return;
@@ -965,30 +957,30 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       }
     } catch {}
 
-    if (Date.now() - lastSavedAt >= TWO_WEEKS_MS) {
-      saveEncryptedBackupToDisk(true);
+    if (timestamp() - lastSavedAt >= TWO_WEEKS_MS) {
+      const timer = setTimeout(() => void autoBackup(), 0);
+      return () => clearTimeout(timer);
     }
-  }, [isVaultLoaded, entries.length]);
+  }, [isVaultLoaded, entries.length, diskBackupKey, TWO_WEEKS_MS]);
 
   // Check password aging (> 90 days)
-  const isPasswordOld = (entry: PasswordEntry): boolean => {
+  const [openedAt] = useState(Date.now);
+  const isPasswordOld = React.useCallback((entry: PasswordEntry): boolean => {
     if (entry.type !== 'password') return false;
     const modifiedTime = entry.lastModified || (parseInt(entry.id, 10) > 1600000000000 ? parseInt(entry.id, 10) : null);
     if (!modifiedTime) return false;
     const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000;
-    return (Date.now() - modifiedTime) >= ninetyDaysMs;
-  };
+    return (openedAt - modifiedTime) >= ninetyDaysMs;
+  }, [openedAt]);
 
-  const oldPasswordsCount = useMemo(() => {
-    return entries.filter(isPasswordOld).length;
-  }, [entries]);
+  const oldPasswordsCount = entries.filter(isPasswordOld).length;
 
   // Alert user once per session if they have passwords older than 90 days
   useEffect(() => {
     if (entries.length > 0 && oldPasswordsCount > 0) {
       if (!sessionStorage.getItem('aegis_old_pwd_notified')) {
         sessionStorage.setItem('aegis_old_pwd_notified', 'true');
-        showToast(`⚠️ ${oldPasswordsCount} ${t("password_old_warning") || "şifreniz 90 günden uzun süredir güncellenmedi!"}`);
+        queueMicrotask(() => showToast(`⚠️ ${oldPasswordsCount} ${t("password_old_warning") || "şifreniz 90 günden uzun süredir güncellenmedi!"}`));
       }
     }
   }, [entries, oldPasswordsCount, t]);
@@ -1074,13 +1066,13 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     if (activeTab === 'note') type = 'secure_note';
 
     let newEntry: PasswordEntry = {
-      id: editingId || Date.now().toString(),
+      id: editingId || crypto.randomUUID(),
       type,
       title: newTitle,
       username: newUsername,
       category: newCategory || 'other',
       encryptedPassword: encrypted || { ciphertext: '', iv: '' },
-      lastModified: Date.now(),
+      lastModified: timestamp(),
       ...(type === 'password' && newTotpSecret.trim() && parseTotpInput(newTotpSecret)
         ? { totpSecret: newTotpSecret.trim() }
         : {}),
@@ -1097,7 +1089,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       if (existing) {
         if (!secretData) {
           newEntry.encryptedPassword = existing.encryptedPassword;
-          newEntry.lastModified = existing.lastModified || parseInt(existing.id, 10) || Date.now();
+          newEntry.lastModified = existing.lastModified || parseInt(existing.id, 10) || timestamp();
         }
         if (existing.title === newEntry.title) newEntry.siteHost = existing.siteHost;
         newEntry.isFavorite = existing.isFavorite;
@@ -1124,7 +1116,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     setIsAddingCategoryModal(false);
     setModalCategoryInput('');
     setSubCost('');
-    setSubCurrency('TRY');
+    setSubCurrency(getDefaultCurrencyForLang(i18n.language));
     setSubMethod('');
     setSubDate('');
     setCcNumber('');
@@ -1156,7 +1148,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
         setCcNumber(cc.number || '');
         setCcExpiry(cc.expiry || '');
         setCcCvv(cc.cvv || '');
-      } catch (e) {}
+      } catch {}
     }
     
     setIsAdding(true);
@@ -1242,7 +1234,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       return;
     }
     const newCat: CustomCategory = {
-      id: `custom_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      id: `custom_${crypto.randomUUID()}`,
       name: trimmed
     };
     const updated = [...customCategories, newCat];
@@ -1353,14 +1345,14 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
             const uri = (item.login.uris && item.login.uris[0] && item.login.uris[0].uri) || '';
             const encrypted = plainPassword ? await encryptData(plainPassword, cryptoKey) : { ciphertext: '', iv: '' };
             newImported.push({
-              id: Date.now().toString() + '_' + Math.random().toString(36).substring(2, 7),
+              id: crypto.randomUUID(),
               type: 'password',
               title,
               username,
               encryptedPassword: encrypted,
               siteHost: credentialHost(uri),
               category: autoCategory(title, uri, item.folder),
-              lastModified: Date.now()
+              lastModified: timestamp()
             });
           } else if (item.title && (item.encryptedPassword || item.password || item.plaintextPassword)) {
             let encrypted = item.encryptedPassword;
@@ -1370,7 +1362,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
             }
             if (encrypted) {
               newImported.push({
-                id: item.id || (Date.now().toString() + '_' + Math.random().toString(36).substring(2, 7)),
+                id: item.id || (crypto.randomUUID()),
                 type: item.type || 'password',
                 title: item.title,
                 username: item.username || '',
@@ -1378,7 +1370,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 plaintextPassword: plain || undefined,
                 category: item.category || autoCategory(item.title, ''),
                 isFavorite: !!item.isFavorite,
-                lastModified: item.lastModified || Date.now(),
+                lastModified: item.lastModified || timestamp(),
                 cost: item.cost,
                 currency: item.currency,
                 paymentMethod: item.paymentMethod,
@@ -1408,14 +1400,14 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
             if (title && plainPassword) {
               const encrypted = plainPassword ? await encryptData(plainPassword, cryptoKey) : { ciphertext: '', iv: '' };
               newImported.push({
-                id: Date.now().toString() + '_' + Math.random().toString(36).substring(2, 7) + '_' + i,
+                id: crypto.randomUUID() + '_' + i,
                 type: 'password',
                 title: title.replace(/^https?:\/\//, '').replace(/\/.*$/, '') || title,
                 username,
                 encryptedPassword: encrypted,
                 siteHost: credentialHost(url),
                 category: autoCategory(title, url, folder),
-                lastModified: Date.now()
+                lastModified: timestamp()
               });
             }
           }
@@ -1450,7 +1442,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
         if (!plain && e.encryptedPassword && e.encryptedPassword.ciphertext) {
           try {
             plain = await decryptData(e.encryptedPassword.ciphertext, e.encryptedPassword.iv, cryptoKey);
-          } catch (err) {}
+          } catch {}
         }
         return {
           title: e.title,
@@ -1462,7 +1454,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
           currency: e.currency,
           renewalDate: e.renewalDate,
           isFavorite: e.isFavorite,
-          lastModified: e.lastModified || parseInt(e.id, 10) || Date.now()
+          lastModified: e.lastModified || parseInt(e.id, 10) || timestamp()
         };
       }));
 
@@ -1517,14 +1509,14 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     return getAllCategories(customCategories, t);
   }, [customCategories, t]);
 
-  const currentTabEntries = useMemo(() => {
+  const currentTabEntries = (() => {
     if (activeTab === 'subs') return filteredEntries.filter(e => e.type === 'subscription');
     if (activeTab === 'card') return filteredEntries.filter(e => e.type === 'credit_card');
     if (activeTab === 'note') return filteredEntries.filter(e => e.type === 'secure_note');
     if (activeTab === 'old') return filteredEntries.filter(isPasswordOld);
     if (activeTab === 'all' || activeTab === 'fav') return filteredEntries.filter(e => e.type === 'password');
     return filteredEntries;
-  }, [filteredEntries, activeTab]);
+  })();
 
   const getCategoryCount = (categoryId: string) => {
     if (categoryId === 'all') return currentTabEntries.length;
@@ -2509,7 +2501,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
           {displayEntries.map(entry => {
             let ccData: any = null;
             if (entry.plaintextPassword) {
-              try { ccData = JSON.parse(entry.plaintextPassword); } catch (e) { }
+              try { ccData = JSON.parse(entry.plaintextPassword); } catch { }
             }
             return (
               <div key={entry.id} style={{
@@ -2841,7 +2833,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
             </div>
             
             {(activeTab !== 'profile' && activeTab !== 'data' && activeTab !== 'mobile') && (
-              <button onClick={() => { setIsAdding(true); setEditingId(null); }} className="neon-btn primary flex-center gap-2" style={{ padding: '12px 20px', borderRadius: '12px' }}>
+              <button onClick={() => { setIsAdding(true); setEditingId(null); setSubCurrency(getDefaultCurrencyForLang(i18n.language)); }} className="neon-btn primary flex-center gap-2" style={{ padding: '12px 20px', borderRadius: '12px' }}>
                 <Plus size={18} /> {t("add_new")}
               </button>
             )}
