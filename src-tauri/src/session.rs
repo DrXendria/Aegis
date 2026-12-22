@@ -120,6 +120,7 @@ fn screen_locked() -> bool {
 pub fn monitor(app: AppHandle, state: SharedBridgeState) {
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_secs(2));
+        crate::crypto::expire();
         let Some(id) = state.lock().ok().and_then(|s| s.session.id.clone()) else {
             continue;
         };
@@ -127,6 +128,7 @@ pub fn monitor(app: AppHandle, state: SharedBridgeState) {
         if let Ok(mut vault) = state.lock() {
             if vault.session.id.as_deref() == Some(&id) && (locked || vault.session.expired()) {
                 vault.lock_vault();
+                crate::crypto::clear();
                 drop(vault);
                 let _ = app.emit("tray-lock-vault", ());
             }

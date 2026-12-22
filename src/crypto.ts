@@ -1,5 +1,5 @@
-// Zero-Knowledge Architecture Cryptography Core
-// Using Web Crypto API for high performance and native security without external dependencies.
+import { desktopCrypto, nativeCrypto, type VaultKey } from './nativeCrypto';
+// Desktop operations use Rust. Mobile, browser previews and offline transfer tools use WebCrypto.
 
 // Utility to generate a random initialization vector
 export const generateIV = () => window.crypto.getRandomValues(new Uint8Array(12));
@@ -12,7 +12,10 @@ export const deriveKeyFromMasterPassword = async (
   password: string,
   salt: Uint8Array,
   extractable = false
-): Promise<CryptoKey> => {
+): Promise<VaultKey> => {
+  if (await desktopCrypto()) return nativeCrypto<string>('derive', {
+    password, salt: bytesToBase64(salt), wrapping: extractable
+  });
   const enc = new TextEncoder();
   const keyMaterial = await window.crypto.subtle.importKey(
     "raw",
@@ -39,7 +42,8 @@ export const deriveKeyFromMasterPassword = async (
 const RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 // Generate a 120-bit cryptographic Recovery Key formatted as AEGIS-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX
-export const generateRecoveryKey = (): string => {
+export const generateRecoveryKey = async (): Promise<string> => {
+  if (await desktopCrypto()) return nativeCrypto<string>('recovery');
   const random = window.crypto.getRandomValues(new Uint8Array(24));
   let chars = "";
   for (let i = 0; i < 24; i++) {
@@ -54,10 +58,13 @@ export const normalizeRecoveryKey = (input: string): string => {
 };
 
 export const wrapVaultKeyWithRecoveryKey = async (
-  vaultKeyExtractable: CryptoKey,
+  vaultKeyExtractable: VaultKey,
   recoveryKeyString: string,
   saltBase64?: string
 ): Promise<{ ciphertext: string; iv: string; salt: string }> => {
+  if (typeof vaultKeyExtractable === 'string') return nativeCrypto('wrap', {
+    id: vaultKeyExtractable, password: normalizeRecoveryKey(recoveryKeyString), salt: saltBase64
+  });
   const salt = saltBase64 ? base64ToBytes(saltBase64) : generateSalt();
   const normalized = normalizeRecoveryKey(recoveryKeyString);
   const wrappingKey = await deriveKeyFromMasterPassword(normalized, salt, false);
@@ -73,7 +80,10 @@ export const wrapVaultKeyWithRecoveryKey = async (
 export const unwrapVaultKeyWithRecoveryKey = async (
   wrapped: { ciphertext: string; iv: string; salt: string },
   recoveryKeyString: string
-): Promise<CryptoKey> => {
+): Promise<VaultKey> => {
+  if (await desktopCrypto()) return nativeCrypto<string>('unwrap', {
+    ...wrapped, password: normalizeRecoveryKey(recoveryKeyString)
+  });
   const salt = base64ToBytes(wrapped.salt);
   const normalized = normalizeRecoveryKey(recoveryKeyString);
   const wrappingKey = await deriveKeyFromMasterPassword(normalized, salt, false);
@@ -112,6 +122,7 @@ export const hashPassword = async (
   password: string,
   saltBase64?: string
 ): Promise<{ hash: string; salt: string }> => {
+  if (await desktopCrypto()) return nativeCrypto('hash', { password, salt: saltBase64 });
   const salt = saltBase64 ? base64ToBytes(saltBase64) : generateSalt();
   const enc = new TextEncoder();
   const keyMaterial = await window.crypto.subtle.importKey(
@@ -144,6 +155,7 @@ export const verifyPassword = async (
   expectedHash: string,
   saltBase64: string
 ): Promise<boolean> => {
+  if (await desktopCrypto()) return nativeCrypto('verify', { password, salt: saltBase64, expected: expectedHash });
   const { hash } = await hashPassword(password, saltBase64);
   if (hash.length !== expectedHash.length) return false;
   let diff = 0;
@@ -154,7 +166,8 @@ export const verifyPassword = async (
 };
 
 // Encrypt plaintext using the derived AES-GCM key
-export const encryptData = async (plaintext: string, key: CryptoKey): Promise<{ ciphertext: string, iv: string }> => {
+export const encryptData = async (plaintext: string, key: VaultKey): Promise<{ ciphertext: string, iv: string }> => {
+  if (typeof key === 'string') return nativeCrypto('encrypt', { id: key, plaintext });
   const iv = generateIV();
   const enc = new TextEncoder();
   const encryptedBuf = await window.crypto.subtle.encrypt(
@@ -174,7 +187,8 @@ export const encryptData = async (plaintext: string, key: CryptoKey): Promise<{ 
 };
 
 // Decrypt ciphertext using the derived AES-GCM key
-export const decryptData = async (ciphertextBase64: string, ivBase64: string, key: CryptoKey): Promise<string> => {
+export const decryptData = async (ciphertextBase64: string, ivBase64: string, key: VaultKey): Promise<string> => {
+  if (typeof key === 'string') return nativeCrypto('decrypt', { id: key, ciphertext: ciphertextBase64, iv: ivBase64 });
   try {
     const iv = base64ToBytes(ivBase64);
     const ciphertext = base64ToBytes(ciphertextBase64);

@@ -1,0 +1,15 @@
+{
+  "data": {
+    "ciphertext": "Lq3IUNyMfnQhbvOA6jyspuF8+n2wh8TLGmT2",
+    "iv": "4yhFPscfV/ITT45x"
+  },
+  "wrapped": {
+    "ciphertext": "shjWd3603YDFR3CToYeBAfLfixyW120F3S3LZJMVnDF+NLMb3Mj92z4b+gCQdkoSxt1iT0TXCamF5iv1",
+    "iv": "oo1dTj+KgrTO6VVA",
+    "salt": "ZjyfJMAgnxcIQluguAWqdw=="
+  },
+  "hash": {
+    "hash": "q9flRpVo6WrPT2Ns2abfJB6njxLPYJmYVUbO9camsrM=",
+    "salt": "AAECAwQFBgcICQoLDA0ODw=="
+  }
+}

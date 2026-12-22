@@ -1,3 +1,4 @@
+import { type VaultKey } from './nativeCrypto';
 import { invoke } from '@tauri-apps/api/core';
 import {
   decryptData,
@@ -348,7 +349,7 @@ async function saveRecoveryChange(vault: LocalVaultFile, recoveryKey: string) {
 
 export async function verifyOrInitMasterKey(
   account: LocalAccount,
-  cryptoKey: CryptoKey,
+  cryptoKey: VaultKey,
   masterPasswordForInit?: string
 ): Promise<{ valid: boolean; recoveryKey?: string }> {
   const existing = await readVaultFile(account.id);
@@ -368,7 +369,7 @@ export async function verifyOrInitMasterKey(
     }
     // Seamlessly upgrade older vaults that don't have a Recovery Key yet
     if (!existing.recovery && masterPasswordForInit) {
-      const recoveryKey = generateRecoveryKey();
+      const recoveryKey = await generateRecoveryKey();
       const salt = deriveSaltForAccountId(account.id);
       const extractableKey = await deriveKeyFromMasterPassword(masterPasswordForInit, salt, true);
       const wrapped = await wrapVaultKeyWithRecoveryKey(extractableKey, recoveryKey);
@@ -386,7 +387,7 @@ export async function verifyOrInitMasterKey(
   let recovery: VaultRecoveryBlock | undefined = existing?.recovery;
 
   if (!recovery && masterPasswordForInit) {
-    recoveryKey = generateRecoveryKey();
+    recoveryKey = await generateRecoveryKey();
     const salt = deriveSaltForAccountId(account.id);
     const extractableKey = await deriveKeyFromMasterPassword(masterPasswordForInit, salt, true);
     const wrapped = await wrapVaultKeyWithRecoveryKey(extractableKey, recoveryKey);
@@ -414,7 +415,7 @@ export async function verifyOrInitMasterKey(
   return { valid: true, recoveryKey };
 }
 
-async function rekeyEntries(entries: LocalVaultFile['entries'], oldKey: CryptoKey, newKey: CryptoKey) {
+async function rekeyEntries(entries: LocalVaultFile['entries'], oldKey: VaultKey, newKey: VaultKey) {
   const reencryptedEntries: Record<string, EncryptedEntryDoc> = {};
 
   for (const [entryId, doc] of Object.entries(entries)) {
@@ -446,7 +447,7 @@ async function rekeyEntries(entries: LocalVaultFile['entries'], oldKey: CryptoKe
 
 export const BACKUP_FORMAT = 'aegis-encrypted-v3';
 
-export async function createBackup(vault: Pick<LocalVaultFile, 'accountId' | 'entries' | 'customCategories'>, key: CryptoKey) {
+export async function createBackup(vault: Pick<LocalVaultFile, 'accountId' | 'entries' | 'customCategories'>, key: VaultKey) {
   const { accountId, entries, customCategories } = vault;
   const payload = JSON.stringify({
     accountId, format: BACKUP_FORMAT, customCategories, encryptedEntries: entries,
@@ -456,7 +457,7 @@ export async function createBackup(vault: Pick<LocalVaultFile, 'accountId' | 'en
   return JSON.stringify({ format: BACKUP_FORMAT, accountId, ...sealed });
 }
 
-export async function readBackup(raw: string, key: CryptoKey) {
+export async function readBackup(raw: string, key: VaultKey) {
   const envelope = JSON.parse(raw);
   let data = envelope;
   if (envelope?.format === BACKUP_FORMAT) {
@@ -496,7 +497,7 @@ export async function recoverMasterPasswordWithRecoveryKey(
   accountId: string,
   recoveryKeyInput: string,
   newMasterPassword: string
-): Promise<{ newKey: CryptoKey; updatedVault: LocalVaultFile }> {
+): Promise<{ newKey: VaultKey; updatedVault: LocalVaultFile }> {
   if (newMasterPassword.length < 6) {
     throw new Error('ERR_PASS_SHORT');
   }
@@ -506,7 +507,7 @@ export async function recoverMasterPasswordWithRecoveryKey(
     throw new Error('NO_RECOVERY_KEY');
   }
 
-  let oldKey: CryptoKey;
+  let oldKey: VaultKey;
   try {
     oldKey = await unwrapVaultKeyWithRecoveryKey(vault.recovery, recoveryKeyInput);
     if (vault.keyCheck) {
@@ -655,7 +656,7 @@ export async function regenerateRecoveryKeyForVault(
     }
   }
 
-  const recoveryKey = generateRecoveryKey();
+  const recoveryKey = await generateRecoveryKey();
   const wrapped = await wrapVaultKeyWithRecoveryKey(currentKey, recoveryKey);
   const recovery: VaultRecoveryBlock = { ...wrapped, createdAt: Date.now() };
 
@@ -668,7 +669,7 @@ export async function changeLocalMasterPassword(
   accountId: string,
   currentMasterPassword: string,
   newMasterPassword: string
-): Promise<{ newKey: CryptoKey; updatedVault: LocalVaultFile; newRecoveryKey: string }> {
+): Promise<{ newKey: VaultKey; updatedVault: LocalVaultFile; newRecoveryKey: string }> {
   if (newMasterPassword.length < 6) {
     throw new Error('ERR_PASS_SHORT');
   }
@@ -694,7 +695,7 @@ export async function changeLocalMasterPassword(
   const newKeyExtractable = await deriveKeyFromMasterPassword(newMasterPassword, salt, true);
   const reencryptedEntries = await rekeyEntries(vault.entries, oldKey, newKey);
   const newKeyCheck = await encryptData(KEY_CHECK_SENTINEL, newKey);
-  const newRecoveryKey = generateRecoveryKey();
+  const newRecoveryKey = await generateRecoveryKey();
   const newWrapped = await wrapVaultKeyWithRecoveryKey(newKeyExtractable, newRecoveryKey);
   const updatedVault: LocalVaultFile = {
     ...vault,

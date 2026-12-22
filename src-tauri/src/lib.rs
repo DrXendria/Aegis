@@ -1,5 +1,7 @@
 #[cfg(desktop)]
 mod bridge;
+#[cfg(desktop)]
+mod crypto;
 #[cfg(mobile)]
 mod device;
 #[cfg(desktop)]
@@ -13,6 +15,11 @@ use std::sync::{Arc, Mutex};
 use tauri::Manager;
 #[cfg(desktop)]
 use tauri::State;
+
+#[tauri::command]
+fn desktop_crypto() -> bool {
+    cfg!(desktop)
+}
 
 fn sanitize_filename(filename: &str) -> Result<String, String> {
     std::path::Path::new(filename)
@@ -152,6 +159,7 @@ pub fn run() {
     #[cfg(mobile)]
     let builder = builder.invoke_handler(tauri::generate_handler![
         device::device_key,
+        desktop_crypto,
         storage::read_local_file,
         storage::write_local_file,
         storage::commit_account_change,
@@ -161,6 +169,8 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder.invoke_handler(tauri::generate_handler![
         session::heartbeat,
+        crypto::vault_crypto,
+        desktop_crypto,
         storage::read_local_file,
         storage::write_local_file,
         storage::commit_account_change,

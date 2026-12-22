@@ -14,6 +14,7 @@ export async function forgetDeviceKey(accountId: string) {
 export async function enrollDeviceKey(accountId: string, password: string) {
   if (hasDeviceKey(accountId)) return;
   const key = await deriveKeyFromMasterPassword(password, deriveSaltForAccountId(accountId), true);
+  if (typeof key === "string") throw new Error("Mobile device key required");
   const bytes = new Uint8Array(await crypto.subtle.exportKey('raw', key));
   try {
     await invoke('device_key', { action: 'enroll', accountId, value: btoa(String.fromCharCode(...bytes)) });

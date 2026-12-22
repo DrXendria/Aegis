@@ -1,3 +1,4 @@
+import { desktopCrypto, nativeCrypto } from './nativeCrypto';
 // RFC 6238 TOTP (Time-based One-Time Password) — 100% Offline via Web Crypto API
 // Zero external dependencies. Compatible with Google Authenticator, Authy, GitHub, Discord, etc.
 
@@ -95,6 +96,13 @@ export async function generateTotpCode(
   const epochSec = Math.floor(nowMs / 1000);
   const counter = Math.floor(epochSec / cfg.period);
   const remaining = cfg.period - (epochSec % cfg.period);
+
+  if (await desktopCrypto()) {
+    const code = await nativeCrypto<string>('totp', {
+      algorithm: cfg.algorithm, secret: Array.from(keyBytes), counter, digits: cfg.digits
+    });
+    return { code, remaining, period: cfg.period };
+  }
 
   const counterBuf = new ArrayBuffer(8);
   const view = new DataView(counterBuf);

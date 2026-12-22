@@ -1,3 +1,4 @@
+import { type VaultKey } from '../nativeCrypto';
 import { invoke } from '@tauri-apps/api/core';
 import { copySecret, openSession, watchSession } from '../session';
 import { forgetDeviceKey } from '../deviceKey';
@@ -73,12 +74,12 @@ import 'react-swipeable-list/dist/styles.css';
 import { CustomDropdown } from './CustomDropdown';
 
 interface VaultProps {
-  cryptoKey: CryptoKey;
+  cryptoKey: VaultKey;
   userId: string;
   userEmail: string;
   onLock: () => void;
   onAccountUpdate?: (account: LocalAccount) => void;
-  onMasterKeyChange?: (newKey: CryptoKey) => void;
+  onMasterKeyChange?: (newKey: VaultKey) => void;
 }
 
 interface PasswordEntry {
@@ -531,7 +532,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     }
   };
 
-  const writingKey = useRef<CryptoKey | null>(cryptoKey);
+  const writingKey = useRef<VaultKey | null>(cryptoKey);
   const pendingWrites = useRef(Promise.resolve());
   const serializeWrite = <T,>(operation: () => Promise<T>) => {
     const generation = loadGeneration.current;

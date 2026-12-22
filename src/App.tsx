@@ -1,3 +1,4 @@
+import { nativeCrypto, type VaultKey } from './nativeCrypto';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Login from './components/Login';
@@ -6,18 +7,22 @@ import type { LocalAccount } from './localStore';
 
 function App() {
   const { t } = useTranslation();
-  const [cryptoKey, setCryptoKey] = useState<CryptoKey | null>(null);
+  const [cryptoKey, setCryptoKey] = useState<VaultKey | null>(null);
   const [account, setAccount] = useState<LocalAccount | null>(null);
 
-  const handleUnlock = (key: CryptoKey, unlockedAccount: LocalAccount) => {
+  const handleLock = useCallback(() => {
+    if (typeof cryptoKey === 'string') void nativeCrypto('clear').catch(() => {});
+    setCryptoKey(null);
+    setAccount(null);
+  }, [cryptoKey]);
+
+  const handleUnlock = (key: VaultKey, unlockedAccount: LocalAccount) => {
+    if (typeof key === 'string') {
+      void nativeCrypto('activate', { id: key }).catch(() => handleLock());
+    }
     setCryptoKey(key);
     setAccount(unlockedAccount);
   };
-
-  const handleLock = useCallback(() => {
-    setCryptoKey(null);
-    setAccount(null);
-  }, []);
 
   return (
     <>
@@ -30,7 +35,7 @@ function App() {
           userEmail={account.email}
           onLock={handleLock}
           onAccountUpdate={(updated) => setAccount(updated)}
-          onMasterKeyChange={(newKey) => setCryptoKey(newKey)}
+          onMasterKeyChange={(newKey) => handleUnlock(newKey, account)}
         />
       )}
       <div className="developer-credit">

@@ -1,3 +1,4 @@
+import { type VaultKey } from '../nativeCrypto';
 import { copySecret } from '../session';
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -51,7 +52,7 @@ import {
 } from '../localStore';
 
 interface LoginProps {
-  onUnlock: (key: CryptoKey, account: LocalAccount) => void;
+  onUnlock: (key: VaultKey, account: LocalAccount) => void;
 }
 
 const Login: React.FC<LoginProps> = ({ onUnlock }) => {
@@ -69,7 +70,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
 
   // Recovery Key onboarding modal state (shown once on first vault creation)
   const [pendingRecovery, setPendingRecovery] = useState<{
-    key: CryptoKey;
+    key: VaultKey;
     account: LocalAccount;
     recoveryKey: string;
   } | null>(null);

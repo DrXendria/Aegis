@@ -29,7 +29,15 @@ tauri-plugin-biometric = "2"
 tauri-plugin-haptics = "2"
 
 [target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
+aes-gcm = "0.10"
+base64 = "0.22"
+hmac = "0.12"
 keyring = { version = "3.6.3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
+pbkdf2 = "0.12"
+sha1 = "0.10"
+sha2 = "0.10"
+subtle = "2"
+zeroize = "1"
 
 [target.'cfg(target_os = "ios")'.dependencies]
 tauri-plugin-keystore = "=2.1.0-alpha.2"

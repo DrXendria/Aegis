@@ -5,7 +5,7 @@ Bu belge henüz yayımlanmamış geliştirme dalını anlatır. Kasa açma, aram
 ## Disk ve anahtarlar
 
 - Tauri uygulamasında Rust veri dizinini tek yazara kilitler. Hesap ve kasa birlikte değiştiğinde önceki dosyalar transaction.json günlüğüne alınır. Yarım kalan işlem sonraki açılışta geri alınır. Kurtarma hatasında dizinin tamamını kapalı uygulamayla kopyalayın. Günlük ve .bak dosyalarını silmeyin.
-- WebCrypto anahtar türetme ve kayıt şifrelemeyi web görünümünde yürütür. Rust yerel dosya işlemlerini, masaüstü oturum kontrolünü ve köprüyü yönetir. Tarayıcı önizlemesindeki localStorage aynı disk dayanıklılığına sahip değildir.
+- Masaüstünde Rust anahtar türetme, AES-GCM, kurtarma anahtarı üretimi ve sarma, parola doğrulama ve TOTP hesaplamasını yürütür. Arayüz kasa anahtarı yerine rastgele bir kimlik alır. Ana parola girişi ve çözülen kayıtlar web görünümünden geçer. Mobil, tarayıcı önizlemesi, çevrimdışı aktarım aracı ve eklentinin yerel kuyruğu WebCrypto kullanır. Rust yerel dosya işlemlerini, masaüstü oturum kontrolünü ve köprüyü yönetir. Tarayıcı önizlemesindeki localStorage aynı disk dayanıklılığına sahip değildir.
 - Kasa kısmen çözülebiliyorsa yazma, otomatik yedek ve eklentiye yeni kayıt aktarımı durur. Eski kopyaların üzerine yazmadan önce ayrı bir profilde kurtarmayı doğrulayın. Parola değişince eski yedeklerin parolası değişmez.
 - Mobil biyometri için güncellemeden önce ana parolanın bilindiğini veya kurtarma anahtarının erişilebilir olduğunu doğrulayın. İlk çalıştırma eski açık metin parolayı kaldırır. Android entegrasyonu [Keystore](https://developer.android.com/privacy-and-security/keystore) kullanır. Ekran kilidi bildirimi ve pano temizliği işletim sistemi izinlerine bağlıdır.
 
@@ -46,7 +46,7 @@ npm run bench
 
 [CI iş akışı](.github/workflows/backend.yml) ayrıca Chromium ve Firefox ile sentetik yerel köprüde öneri, kısayol, doldurma ve kilit davranışını sınar. Gerçek uygulama ve tarayıcı arasındaki kurulu bağlantıyı ayrıca test edin.
 
-Linux üzerinde tek bir sentetik Node çalıştırmasının ölçümleri aşağıdadır. Tam uygulama açılışı, anahtar türetme, kalıcı disk eşitleme, eklenti ve ekran çizimi ölçüme dahil değildir.
+Linux üzerinde tek bir sentetik Node çalıştırmasının ölçümleri aşağıdadır. Masaüstü Rust çağrıları, tam uygulama açılışı, anahtar türetme, kalıcı disk eşitleme, eklenti ve ekran çizimi ölçüme dahil değildir.
 
 | Kayıt | Okuma ve çözme (ms) | Yedek oluşturma ve doğrulama (ms) | RSS (MiB) |
 | ---: | ---: | ---: | ---: |
