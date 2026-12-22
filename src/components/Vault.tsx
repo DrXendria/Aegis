@@ -389,6 +389,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   id: e.id,
                   title: e.title,
                   host: e.siteHost || credentialHost(e.title),
+                  revision: e.encryptedPassword.iv,
                   username: e.username || '',
                   password,
                   category: e.category || null,
@@ -633,7 +634,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
         );
 
         track(
-          await listenSave<{ title: string; username: string; password: string }>(
+          await listenSave<{ title: string; username: string; password: string; offline?: boolean; base_revision?: string }>(
             'bridge-save-credential',
             async (event) => {
               const payload = event.payload;
@@ -642,12 +643,15 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 const normTitle = payload.title.trim().toLowerCase();
                 const host = credentialHost(payload.title);
                 const normUser = (payload.username || '').trim().toLowerCase();
-                const existingMatch = entriesRef.current.find(
+                const candidate = entriesRef.current.find(
                   (e) =>
                     e.type === 'password' &&
                     (host ? (e.siteHost || credentialHost(e.title)) === host : e.title.trim().toLowerCase() === normTitle) &&
                     (e.username || '').trim().toLowerCase() === normUser
                 );
+                // A divergent offline edit becomes a separate entry, never a silent overwrite.
+                const existingMatch = payload.offline && candidate?.encryptedPassword.iv !== payload.base_revision
+                  ? undefined : candidate;
                 const encryptedPassword = await encryptData(payload.password, cryptoKey);
                 const newEntry: PasswordEntry = existingMatch
                   ? {

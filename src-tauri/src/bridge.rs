@@ -9,6 +9,7 @@ pub const BRIDGE_PORT: u16 = 41937;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct BridgeEntry {
+    pub revision: Option<String>,
     pub host: Option<String>,
     pub id: String,
     pub title: String,
@@ -28,6 +29,8 @@ pub struct BridgeCard {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SaveCredentialPayload {
+    pub offline: Option<bool>,
+    pub base_revision: Option<String>,
     pub operation_id: Option<String>,
     pub title: String,
     pub username: String,
@@ -80,21 +83,34 @@ fn generate_token() -> String {
 #[cfg(desktop)]
 pub fn load_or_create_token(app: &AppHandle) -> String {
     // Do not create a new plaintext token file if a desktop keyring is unavailable.
-    let path = app.path().app_data_dir().ok().map(|dir| dir.join("bridge_token"));
-    let legacy = path.as_ref().and_then(|p| std::fs::read_to_string(p).ok())
-        .map(|s|s.trim().to_string()).filter(|s|s.len()>=16);
+    let path = app
+        .path()
+        .app_data_dir()
+        .ok()
+        .map(|dir| dir.join("bridge_token"));
+    let legacy = path
+        .as_ref()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| s.len() >= 16);
     if let Ok(entry) = keyring::Entry::new("com.drxendria.aegis", "browser-bridge") {
         match entry.get_password() {
             Ok(token) if !token.is_empty() => {
                 if legacy.as_ref() == Some(&token) {
-                    if let Some(path) = path { let _ = std::fs::remove_file(path); }
+                    if let Some(path) = path {
+                        let _ = std::fs::remove_file(path);
+                    }
                 }
                 return token;
             }
             Err(keyring::Error::NoEntry) => {
                 let token = legacy.clone().unwrap_or_else(generate_token);
-                if entry.set_password(&token).is_ok() && entry.get_password().ok().as_ref() == Some(&token) {
-                    if let Some(path) = path { let _ = std::fs::remove_file(path); }
+                if entry.set_password(&token).is_ok()
+                    && entry.get_password().ok().as_ref() == Some(&token)
+                {
+                    if let Some(path) = path {
+                        let _ = std::fs::remove_file(path);
+                    }
                     return token;
                 }
             }
@@ -176,6 +192,16 @@ fn domain_matches(entry_host: Option<&str>, host: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::read_request;
+    #[test]
+    fn only_process_complete_requests() {
+        let request = b"POST /save HTTP/1.1\r\nContent-Length: 2\r\n\r\n{}";
+        for i in 0..request.len() {
+            assert!(read_request(&mut &request[..i]).is_none());
+        }
+        assert!(read_request(&mut &request[..]).is_some());
+    }
+
     use super::domain_matches;
 
     #[test]
@@ -207,7 +233,13 @@ fn write_json(stream: &mut TcpStream, status: &str, origin: Option<&str>, body: 
 }
 
 fn read_http_request(stream: &mut TcpStream) -> Option<String> {
-    let _ = stream.set_read_timeout(Some(std::time::Duration::from_secs(2)));
+    stream
+        .set_read_timeout(Some(std::time::Duration::from_secs(2)))
+        .ok()?;
+    read_request(stream)
+}
+
+fn read_request(stream: &mut impl Read) -> Option<String> {
     let mut raw = Vec::with_capacity(4096);
     let mut chunk = [0u8; 4096];
     let mut header_end: Option<usize> = None;
@@ -215,11 +247,11 @@ fn read_http_request(stream: &mut TcpStream) -> Option<String> {
 
     loop {
         match stream.read(&mut chunk) {
-            Ok(0) => break,
+            Ok(0) => return None,
             Ok(n) => {
                 raw.extend_from_slice(&chunk[..n]);
                 if raw.len() > 65536 {
-                    break;
+                    return None;
                 }
                 if header_end.is_none() {
                     if let Some(pos) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
@@ -229,37 +261,46 @@ fn read_http_request(stream: &mut TcpStream) -> Option<String> {
                         for line in header_str.lines().skip(1) {
                             if let Some((k, v)) = line.split_once(':') {
                                 if k.trim().eq_ignore_ascii_case("content-length") {
-                                    content_length = v.trim().parse::<usize>().unwrap_or(0);
+                                    content_length = v.trim().parse::<usize>().ok()?;
                                 }
                             }
                         }
                     }
                 }
                 if let Some(end) = header_end {
-                    if raw.len() >= end + content_length {
-                        break;
+                    let expected = end.checked_add(content_length)?;
+                    if expected > 65536 || raw.len() > expected {
+                        return None;
+                    }
+                    if raw.len() == expected {
+                        return String::from_utf8(raw).ok();
                     }
                 }
             }
-            Err(_) => break,
+            Err(_) => return None,
         }
     }
-
-    if raw.is_empty() {
-        return None;
-    }
-    Some(String::from_utf8_lossy(&raw).to_string())
 }
 
 fn save_and_reply(
-    app: &AppHandle, state: &SharedBridgeState, stream: &mut TcpStream,
-    origin: Option<&str>, event: &str, payload: impl Serialize, account: &str,
+    app: &AppHandle,
+    state: &SharedBridgeState,
+    stream: &mut TcpStream,
+    origin: Option<&str>,
+    event: &str,
+    payload: impl Serialize,
+    account: &str,
 ) {
     let request_id = generate_token();
     let (tx, rx) = std::sync::mpsc::channel();
     if let Ok(mut guard) = state.lock() {
         if !guard.unlocked || guard.session.expired() || guard.account_id != account {
-            write_json(stream, "409 Conflict", origin, r#"{"error":"Vault changed"}"#);
+            write_json(
+                stream,
+                "409 Conflict",
+                origin,
+                r#"{"error":"Vault changed"}"#,
+            );
             return;
         }
         guard.pending.insert(request_id.clone(), tx);
@@ -277,11 +318,17 @@ fn save_and_reply(
     if saved {
         write_json(stream, "200 OK", origin, r#"{"ok":true,"committed":true}"#);
     } else {
-        write_json(stream, "503 Service Unavailable", origin, r#"{"error":"Save not confirmed"}"#);
+        write_json(
+            stream,
+            "503 Service Unavailable",
+            origin,
+            r#"{"error":"Save not confirmed"}"#,
+        );
     }
 }
 
 fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle) {
+    let _ = stream.set_write_timeout(Some(std::time::Duration::from_secs(3)));
     let Some(req_str) = read_http_request(&mut stream) else {
         return;
     };
@@ -315,7 +362,12 @@ fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle
 
     if let Some(ref o) = origin {
         if !is_allowed_origin(o) {
-            write_json(&mut stream, "403 Forbidden", None, r#"{"error":"Origin not allowed"}"#);
+            write_json(
+                &mut stream,
+                "403 Forbidden",
+                None,
+                r#"{"error":"Origin not allowed"}"#,
+            );
             return;
         }
     }
@@ -326,15 +378,19 @@ fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle
     }
 
     if method == "GET" && path == "/health" {
-        let (unlocked, account) = state.lock().map(|s| {
-            let paired = provided_token.as_deref() == Some(s.token.as_str());
-            let unlocked = s.unlocked && !s.session.expired();
-            (unlocked, (paired && unlocked).then(|| s.account_id.clone()))
-        }).unwrap_or_default();
+        let (unlocked, account) = state
+            .lock()
+            .map(|s| {
+                let paired = provided_token.as_deref() == Some(s.token.as_str());
+                let unlocked = s.unlocked && !s.session.expired();
+                (unlocked, (paired && unlocked).then(|| s.account_id.clone()))
+            })
+            .unwrap_or_default();
         let body = serde_json::json!({
             "ok": true,
             "unlocked": unlocked,
             "accountId": account,
+            "protocol": 1,
             "version": env!("CARGO_PKG_VERSION")
         })
         .to_string();
@@ -343,25 +399,45 @@ fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle
     }
 
     let Ok(guard) = state.lock() else {
-        write_json(&mut stream, "500 Internal Server Error", origin.as_deref(), r#"{"error":"Lock error"}"#);
+        write_json(
+            &mut stream,
+            "500 Internal Server Error",
+            origin.as_deref(),
+            r#"{"error":"Lock error"}"#,
+        );
         return;
     };
 
     if provided_token.as_deref() != Some(guard.token.as_str()) {
-        write_json(&mut stream, "401 Unauthorized", origin.as_deref(), r#"{"error":"Invalid pairing token"}"#);
+        write_json(
+            &mut stream,
+            "401 Unauthorized",
+            origin.as_deref(),
+            r#"{"error":"Invalid pairing token"}"#,
+        );
         return;
     }
 
     if !guard.unlocked || guard.session.expired() {
-        write_json(&mut stream, "423 Locked", origin.as_deref(), r#"{"error":"Vault is locked"}"#);
+        write_json(
+            &mut stream,
+            "423 Locked",
+            origin.as_deref(),
+            r#"{"error":"Vault is locked"}"#,
+        );
         return;
     }
 
     let account = guard.account_id.clone();
     if method == "POST" {
         if let Ok(body) = serde_json::from_str::<serde_json::Value>(body_part.trim()) {
-            if body.get("accountId").is_some_and(|id| id != &account) {
-                write_json(&mut stream, "409 Conflict", origin.as_deref(), r#"{"error":"Vault changed"}"#);
+            if body.get("accountId").and_then(|id| id.as_str()) != Some(account.as_str()) {
+                write_json(
+                    &mut stream,
+                    "409 Conflict",
+                    origin.as_deref(),
+                    r#"{"error":"Vault changed"}"#,
+                );
                 return;
             }
         }
@@ -383,6 +459,7 @@ fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle
                 "entries": matches
             })
             .to_string();
+            drop(guard);
             write_json(&mut stream, "200 OK", origin.as_deref(), &body);
         }
         ("GET", "/search") => {
@@ -404,6 +481,7 @@ fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle
                 "entries": matches
             })
             .to_string();
+            drop(guard);
             write_json(&mut stream, "200 OK", origin.as_deref(), &body);
         }
         ("GET", "/cards") => {
@@ -413,16 +491,30 @@ fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle
                 "cards": guard.cards
             })
             .to_string();
+            drop(guard);
             write_json(&mut stream, "200 OK", origin.as_deref(), &body);
         }
         ("POST", "/save") => {
             drop(guard);
             match serde_json::from_str::<SaveCredentialPayload>(body_part.trim()) {
                 Ok(payload) if !payload.title.trim().is_empty() && !payload.password.is_empty() => {
-                    save_and_reply(&app, &state, &mut stream, origin.as_deref(), "bridge-save-credential", payload, &account);
+                    save_and_reply(
+                        &app,
+                        &state,
+                        &mut stream,
+                        origin.as_deref(),
+                        "bridge-save-credential",
+                        payload,
+                        &account,
+                    );
                 }
                 _ => {
-                    write_json(&mut stream, "400 Bad Request", origin.as_deref(), r#"{"error":"Invalid credential payload"}"#);
+                    write_json(
+                        &mut stream,
+                        "400 Bad Request",
+                        origin.as_deref(),
+                        r#"{"error":"Invalid credential payload"}"#,
+                    );
                 }
             }
         }
@@ -430,26 +522,59 @@ fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle
             drop(guard);
             match serde_json::from_str::<SaveCardPayload>(body_part.trim()) {
                 Ok(payload) if !payload.number.trim().is_empty() => {
-                    save_and_reply(&app, &state, &mut stream, origin.as_deref(), "bridge-save-card", payload, &account);
+                    save_and_reply(
+                        &app,
+                        &state,
+                        &mut stream,
+                        origin.as_deref(),
+                        "bridge-save-card",
+                        payload,
+                        &account,
+                    );
                 }
                 _ => {
-                    write_json(&mut stream, "400 Bad Request", origin.as_deref(), r#"{"error":"Invalid card payload"}"#);
+                    write_json(
+                        &mut stream,
+                        "400 Bad Request",
+                        origin.as_deref(),
+                        r#"{"error":"Invalid card payload"}"#,
+                    );
                 }
             }
         }
         ("POST", "/save-subscription") => {
             drop(guard);
             match serde_json::from_str::<SaveSubscriptionPayload>(body_part.trim()) {
-                Ok(payload) if !payload.title.trim().is_empty() && !payload.cost.trim().is_empty() => {
-                    save_and_reply(&app, &state, &mut stream, origin.as_deref(), "bridge-save-subscription", payload, &account);
+                Ok(payload)
+                    if !payload.title.trim().is_empty() && !payload.cost.trim().is_empty() =>
+                {
+                    save_and_reply(
+                        &app,
+                        &state,
+                        &mut stream,
+                        origin.as_deref(),
+                        "bridge-save-subscription",
+                        payload,
+                        &account,
+                    );
                 }
                 _ => {
-                    write_json(&mut stream, "400 Bad Request", origin.as_deref(), r#"{"error":"Invalid subscription payload"}"#);
+                    write_json(
+                        &mut stream,
+                        "400 Bad Request",
+                        origin.as_deref(),
+                        r#"{"error":"Invalid subscription payload"}"#,
+                    );
                 }
             }
         }
         _ => {
-            write_json(&mut stream, "404 Not Found", origin.as_deref(), r#"{"error":"Not found"}"#);
+            write_json(
+                &mut stream,
+                "404 Not Found",
+                origin.as_deref(),
+                r#"{"error":"Not found"}"#,
+            );
         }
     }
 }

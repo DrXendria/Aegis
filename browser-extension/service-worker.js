@@ -113,21 +113,29 @@ async function decryptLocalJsonWithKey(blob, key) {
   }
 }
 
+const OFFLINE_LIFETIME = 15 * 60 * 1000;
+async function offlineAccountId() {
+  const { offlineAccount, authorizedAt } = await chrome.storage.session.get(['offlineAccount', 'authorizedAt']);
+  const elapsed = Date.now() - authorizedAt;
+  if (!offlineAccount || !(elapsed >= 0 && elapsed < OFFLINE_LIFETIME)) return null;
+  return offlineAccount;
+}
+
 let sessionGeneration = 0;
 async function revokeOfflineAccess() {
   sessionGeneration++;
   lastSnapshotRefreshAt = 0;
-  await chrome.storage.session.remove('offlineAccount');
+  await chrome.storage.session.remove(['offlineAccount', 'authorizedAt', 'encryptedOfflineCache']);
 }
 
 async function loadOfflineCache() {
   const token = await getToken();
   if (!token) return null;
-  const { encryptedOfflineCache } = await chrome.storage.local.get('encryptedOfflineCache');
+  const { encryptedOfflineCache } = await chrome.storage.session.get('encryptedOfflineCache');
   if (!encryptedOfflineCache) return null;
   const key = await deriveCacheKey(token);
   const cache = await decryptLocalJsonWithKey(encryptedOfflineCache, key);
-  const { offlineAccount } = await chrome.storage.session.get('offlineAccount');
+  const offlineAccount = await offlineAccountId();
   return offlineAccount && cache?.accountId === offlineAccount ? cache : null;
 }
 
@@ -140,8 +148,7 @@ async function saveOfflineCache(entries, cards, accountId, generation = sessionG
     key
   );
   if (generation !== sessionGeneration) return;
-  await chrome.storage.local.set({ encryptedOfflineCache: blob });
-  if (generation === sessionGeneration) await chrome.storage.session.set({ offlineAccount: accountId });
+  await chrome.storage.session.set({ encryptedOfflineCache: blob, offlineAccount: accountId, authorizedAt: Date.now() });
 }
 
 async function loadOfflineQueue() {
@@ -151,7 +158,8 @@ async function loadOfflineQueue() {
   if (!encryptedOfflineQueue) return [];
   const key = await deriveCacheKey(token);
   const parsed = await decryptLocalJsonWithKey(encryptedOfflineQueue, key);
-  return Array.isArray(parsed) ? parsed : [];
+  if (!Array.isArray(parsed)) throw new Error("Unreadable offline queue");
+  return parsed;
 }
 
 async function saveOfflineQueue(queue) {
@@ -197,21 +205,47 @@ function hostFromTitle(title) {
   }
 }
 
+const NATIVE_HOST = 'com.drxendria.aegis';
+let nativeProbe;
+
+async function localRequest(path, options, token) {
+  if (chrome.runtime.sendNativeMessage) {
+    nativeProbe ??= chrome.runtime.sendNativeMessage(NATIVE_HOST, { probe: true })
+      .then(response => response?.protocol === 1).catch(() => false);
+    if (await nativeProbe) {
+      try {
+        const reply = await chrome.runtime.sendNativeMessage(NATIVE_HOST,
+          { path, token, body: options.body || '' });
+        if (reply.status !== 413 || options.method === 'POST') {
+          return { ok: reply.status === 200, status: reply.status, data: reply.data || {} };
+        }
+        // Very large snapshots exceed the browser's native-message limit.
+      } catch {
+        nativeProbe = undefined;
+        // Never resend a possibly committed POST on the alternate transport.
+        if (options.method === 'POST') return { ok: false, status: 502, data: {} };
+      }
+    }
+  }
+  const res = await fetch(BRIDGE_BASE + path, {
+    ...options,
+    redirect: 'error', credentials: 'omit', cache: 'no-store',
+    signal: AbortSignal.timeout(20000),
+    headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Aegis-Token': token } : {}) },
+  });
+  return { ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) };
+}
+
 async function bridgeFetch(path, options = {}) {
   const token = await getToken();
-  const headers = {
-    'Content-Type': 'application/json',
-    ...(token ? { 'X-Aegis-Token': token } : {}),
-    ...(options.headers || {}),
-  };
-
   try {
-    const res = await fetch(`${BRIDGE_BASE}${path}`, {
-      ...options,
-      headers,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.status === 423 || res.status === 401 || (path === '/health' && data.unlocked === false)) {
+    const res = await localRequest(path, options, token);
+    const data = res.data;
+    if (path === '/health' && res.ok && data.protocol !== 1) {
+      await revokeOfflineAccess();
+      return { ok: false, status: 426, data: { error: 'Incompatible desktop bridge' } };
+    }
+    if (res.status === 423 || res.status === 401 || res.status === 409 || (path === '/health' && data.unlocked === false)) {
       await revokeOfflineAccess();
     } else if (data.accountId) {
       const { offlineAccount } = await chrome.storage.session.get('offlineAccount');
@@ -283,7 +317,7 @@ async function flushOfflineQueueIfOnline() {
 
       const res = await bridgeFetch(endpoint, {
         method: 'POST',
-        body: JSON.stringify({ ...item.body, accountId: item.accountId, operation_id: item.id }),
+        body: JSON.stringify({ ...item.body, accountId: item.accountId, operation_id: item.id, offline: true }),
       });
       if (!res.ok || !res.data?.committed) break;
       await serializeStorage(async () => {
@@ -292,7 +326,7 @@ async function flushOfflineQueueIfOnline() {
       });
     }
     const empty = (await loadOfflineQueue()).length === 0;
-    if (empty) await refreshOfflineSnapshot(true);
+    if (queue.some(item => item.accountId === health.data.accountId)) await refreshOfflineSnapshot(true);
     return empty;
   } finally {
     flushInProgress = false;
@@ -325,17 +359,16 @@ async function appendOfflineSave(kind, body) {
     throw new Error('NOT_PAIRED');
   }
   const key = await deriveCacheKey(token);
-  const { encryptedOfflineQueue, encryptedOfflineCache } = await chrome.storage.local.get([
-    'encryptedOfflineQueue',
-    'encryptedOfflineCache',
-  ]);
+  const generation = sessionGeneration;
+  const { encryptedOfflineQueue } = await chrome.storage.local.get('encryptedOfflineQueue');
+  const { encryptedOfflineCache } = await chrome.storage.session.get('encryptedOfflineCache');
 
   const queueRaw = await decryptLocalJsonWithKey(encryptedOfflineQueue, key);
   const queue = Array.isArray(queueRaw) ? queueRaw : [];
   if (encryptedOfflineQueue && !Array.isArray(queueRaw)) throw new Error("Queue unavailable");
 
   const cacheRaw = await decryptLocalJsonWithKey(encryptedOfflineCache, key);
-  const { offlineAccount } = await chrome.storage.session.get('offlineAccount');
+  const offlineAccount = await offlineAccountId();
   if (!offlineAccount || offlineAccount !== cacheRaw?.accountId ||
       (body.accountId && body.accountId !== offlineAccount)) throw new Error('Unlock the matching desktop vault first');
   const { accountId } = cacheRaw;
@@ -346,16 +379,15 @@ async function appendOfflineSave(kind, body) {
     const host = hostFromTitle(body.title);
     const normTitle = (body.title || '').trim().toLowerCase();
     const normUser = (body.username || '').trim().toLowerCase();
-    cache.entries = cache.entries.filter(
-      (e) =>
-        !(
-          (host ? e.host === host : (e.title || '').trim().toLowerCase() === normTitle) &&
-          (e.username || '').trim().toLowerCase() === normUser
-        )
-    );
+    const sameLogin = e =>
+      (host ? e.host === host : (e.title || '').trim().toLowerCase() === normTitle) &&
+      (e.username || '').trim().toLowerCase() === normUser;
+    const original = cache.entries.find(sameLogin);
+    body.base_revision = original?.revision || null;
+    cache.entries = cache.entries.filter(e => !sameLogin(e));
     cache.entries.unshift({
       host,
-      id: `offline_${Date.now()}`,
+      id: `offline_${body.operation_id}`,
       title: body.title,
       username: body.username || '',
       password: body.password,
@@ -363,7 +395,7 @@ async function appendOfflineSave(kind, body) {
     });
   } else if (kind === 'card') {
     cache.cards.unshift({
-      id: `offline_${Date.now()}`,
+      id: `offline_${body.operation_id}`,
       title: body.title,
       number: body.number,
       expiry: body.expiry || '',
@@ -376,10 +408,11 @@ async function appendOfflineSave(kind, body) {
     encryptLocalJsonWithKey({ ...cache, syncedAt: Date.now() }, key),
   ]);
 
-  await chrome.storage.local.set({
-    encryptedOfflineQueue: queueBlob,
-    encryptedOfflineCache: cacheBlob,
-  });
+  if (generation !== sessionGeneration) throw new Error('Session changed');
+  await chrome.storage.local.set({ encryptedOfflineQueue: queueBlob });
+  if (generation === sessionGeneration) {
+    await chrome.storage.session.set({ encryptedOfflineCache: cacheBlob }).catch(() => {});
+  }
 
   try {
     chrome.alarms?.create(SYNC_ALARM_NAME, { periodInMinutes: 1 });
@@ -434,6 +467,9 @@ if (chrome.alarms?.onAlarm) {
     }
   });
 }
+
+// Superseded pre-session snapshots must not survive an upgrade. Never remove pending writes here.
+void chrome.storage.local.remove('encryptedOfflineCache').catch(() => {});
 
 if (chrome.runtime?.onStartup) {
   chrome.runtime.onStartup.addListener(async () => {
@@ -497,19 +533,49 @@ async function saveToVault(kind, endpoint, body, sender, pendingKey) {
   return result;
 }
 
+// Pre-account queues have no trustworthy owner. Bind only on an explicit
+// extension-page request carrying the selected, currently unlocked account ID.
+async function assignLegacyQueue(accountId) {
+  const health = await bridgeFetch('/health');
+  if (!accountId || !health.ok || !health.data.unlocked || health.data.accountId !== accountId) {
+    throw new Error('Unlock the selected account first');
+  }
+  return serializeStorage(async () => {
+    const queue = await loadOfflineQueue();
+    let assigned = 0;
+    for (const item of queue) {
+      if (item.accountId || !item.body || !['password', 'card', 'subscription'].includes(item.kind)) continue;
+      item.accountId = accountId;
+      item.id = crypto.randomUUID();
+      assigned++;
+    }
+    if (assigned) await saveOfflineQueue(queue);
+    return assigned;
+  });
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const pendingKey = `pendingSave:${sender.tab?.id}`;
   (async () => {
     try {
+      if (sender.tab && ['GET_TOKEN','SET_TOKEN','BRIDGE_SEARCH','ASSIGN_LEGACY_QUEUE'].includes(message.type)) {
+        sendResponse({ ok: false, status: 403 });
+        return;
+      }
+      if (message.type === 'ASSIGN_LEGACY_QUEUE') {
+        if (sender.tab || sender.url !== chrome.runtime.getURL('popup/popup.html')) throw new Error('Extension page required');
+        sendResponse({ ok: true, assigned: await assignLegacyQueue(message.accountId) });
+        return;
+      }
       if (message.type === 'BRIDGE_HEALTH') {
         const res = await bridgeFetch('/health');
         if (res.ok && res.data?.unlocked) {
           await flushOfflineQueueIfOnline();
-          await refreshOfflineSnapshot(true);
+          await refreshOfflineSnapshot(true).catch(() => false);
           sendResponse({ ...res, offlineAvailable: false, pendingSyncCount: (await loadOfflineQueue()).length });
           return;
         }
-        const cache = await loadOfflineCache();
+        const cache = res.status === 0 ? await loadOfflineCache() : null;
         const queue = await loadOfflineQueue();
         sendResponse({
           ...res,
@@ -519,8 +585,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return;
       }
 
+      if (message.type === 'BRIDGE_CURRENT' && !sender.tab) {
+        const cards = message.kind === 'card';
+        const res = await bridgeFetch(cards ? '/cards' : '/search?q=');
+        const data = res.ok ? res.data : res.status === 0 ? await loadOfflineCache() : null;
+        const list = cards ? data?.cards : data?.entries;
+        const item = data?.accountId && data.accountId === message.accountId &&
+          list?.find(entry => entry.id === message.id);
+        sendResponse(item ? { ok: true, item } : { ok: false });
+        return;
+      }
+
       if (message.type === 'BRIDGE_MATCH') {
-        const host = message.host || '';
+        const host = sender.tab?.url ? new URL(sender.tab.url).hostname : message.host || '';
         const res = await bridgeFetch(`/match?host=${encodeURIComponent(host)}`);
         if (res.ok) {
           void flushOfflineQueueIfOnline();
@@ -536,7 +613,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
               ok: true,
               status: 200,
               offline: true,
-              data: { ok: true, host, total: cache.entries.length, entries },
+              data: { ok: true, accountId: cache.accountId, host, total: cache.entries.length, entries },
             });
             return;
           }
@@ -564,7 +641,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
                   (e.username || '').toLowerCase().includes(q)
               )
               .slice(0, 25);
-            sendResponse({ ok: true, status: 200, offline: true, data: { ok: true, entries } });
+            sendResponse({ ok: true, status: 200, offline: true, data: { ok: true, accountId: cache.accountId, entries } });
             return;
           }
         }
@@ -585,7 +662,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
               ok: true,
               status: 200,
               offline: true,
-              data: { ok: true, cards: cache.cards || [] },
+              data: { ok: true, accountId: cache.accountId, cards: cache.cards || [] },
             });
             return;
           }

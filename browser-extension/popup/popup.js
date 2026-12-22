@@ -79,6 +79,17 @@ function generateStrongPassword(length = 20) {
   return out;
 }
 
+async function currentItem(item, kind) {
+  const result = await chrome.runtime.sendMessage({
+    type: 'BRIDGE_CURRENT', kind, id: item.id, accountId: item.accountId
+  });
+  if (!result?.ok) {
+    await init();
+    return null;
+  }
+  return result.item;
+}
+
 function renderEntries(entries, emptyMessage) {
   entriesList.textContent = '';
   if (!entries || entries.length === 0) {
@@ -117,10 +128,12 @@ function renderEntries(entries, emptyMessage) {
     fillBtn.addEventListener('click', async () => {
       if (!currentTab?.id) return;
       try {
+        const fresh = await currentItem(entry, 'password');
+        if (!fresh || (await chrome.tabs.get(currentTab.id)).url !== currentTab.url) return;
         const result = await chrome.tabs.sendMessage(currentTab.id, {
           type: 'AEGIS_FILL',
-          username: entry.username,
-          password: entry.password,
+          username: fresh.username,
+          password: fresh.password,
         });
         if (!result?.ok) {
           fillBtn.textContent = 'No matching field';
@@ -138,7 +151,9 @@ function renderEntries(entries, emptyMessage) {
     copyBtn.className = 'mini-btn';
     copyBtn.textContent = 'Copy';
     copyBtn.addEventListener('click', async () => {
-      await navigator.clipboard.writeText(entry.password);
+      const fresh = await currentItem(entry, 'password');
+      if (fresh) await navigator.clipboard.writeText(fresh.password);
+      else return;
       copyBtn.textContent = 'Copied';
       setTimeout(() => {
         copyBtn.textContent = 'Copy';
@@ -193,7 +208,9 @@ function renderCards(cards) {
     fillBtn.addEventListener('click', async () => {
       if (!currentTab?.id) return;
       try {
-        const result = await chrome.tabs.sendMessage(currentTab.id, { type: 'AEGIS_FILL_CARD', card: c });
+        const fresh = await currentItem(c, 'card');
+        if (!fresh || (await chrome.tabs.get(currentTab.id)).url !== currentTab.url) return;
+        const result = await chrome.tabs.sendMessage(currentTab.id, { type: 'AEGIS_FILL_CARD', card: fresh });
         if (!result?.ok) {
           fillBtn.textContent = 'No matching field';
           return;
@@ -210,7 +227,9 @@ function renderCards(cards) {
     copyBtn.className = 'mini-btn';
     copyBtn.textContent = 'Copy';
     copyBtn.addEventListener('click', async () => {
-      await navigator.clipboard.writeText(c.number);
+      const fresh = await currentItem(c, 'card');
+      if (!fresh) return;
+      await navigator.clipboard.writeText(fresh.number);
       copyBtn.textContent = 'Copied';
       setTimeout(() => {
         copyBtn.textContent = 'Copy';
@@ -261,7 +280,7 @@ async function loadMatchingEntries() {
   await refreshMutedState();
   const total = res.data?.total ?? 0;
   renderEntries(
-    res.data?.entries || [],
+    (res.data?.entries || []).map(item => ({ ...item, accountId: res.data.accountId })),
     currentHost
       ? `No saved logins matched "${currentHost}" (${total} password${total === 1 ? '' : 's'} synced). Use search above to pick any entry.`
       : `Use search above to find a saved login (${total} synced).`
@@ -287,7 +306,7 @@ async function refreshMutedState() {
 async function loadCards() {
   const res = await chrome.runtime.sendMessage({ type: 'BRIDGE_CARDS' });
   if (res?.ok) {
-    renderCards(res.data?.cards || []);
+    renderCards((res.data?.cards || []).map(item => ({ ...item, accountId: res.data.accountId })));
   }
 }
 
@@ -426,7 +445,7 @@ searchInput.addEventListener('input', async () => {
   siteLabel.textContent = `Search results for "${q}"`;
   const res = await chrome.runtime.sendMessage({ type: 'BRIDGE_SEARCH', query: q });
   if (res?.ok) {
-    renderEntries(res.data?.entries || [], `No entries matching "${q}".`);
+    renderEntries((res.data?.entries || []).map(item => ({ ...item, accountId: res.data.accountId })), `No entries matching "${q}".`);
   }
 });
 

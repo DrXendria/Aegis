@@ -183,12 +183,13 @@
   }
 
   async function fetchMatchesForCurrentHost() {
+    cachedMatches = [];
     const host = getHost();
     if (!host) return [];
     try {
       const res = await chrome.runtime.sendMessage({ type: 'BRIDGE_MATCH', host });
       if (res?.ok && Array.isArray(res.data?.entries)) {
-        cachedMatches = res.data.entries;
+        cachedMatches = res.data.entries.map(e => ({ ...e, accountId: res.data.accountId }));
         return cachedMatches;
       }
     } catch {
@@ -198,10 +199,11 @@
   }
 
   async function fetchCards() {
+    cachedCards = [];
     try {
       const res = await chrome.runtime.sendMessage({ type: 'BRIDGE_CARDS' });
       if (res?.ok && Array.isArray(res.data?.cards)) {
-        cachedCards = res.data.cards;
+        cachedCards = res.data.cards.map(c => ({ ...c, accountId: res.data.accountId }));
         return cachedCards;
       }
     } catch {
@@ -316,13 +318,14 @@
 
       btn.appendChild(titleEl);
       btn.appendChild(subEl);
-      btn.addEventListener('mousedown', (e) => {
+      btn.addEventListener('mousedown', async (e) => {
+        if (!e.isTrusted) return;
         e.preventDefault();
-        if (mode === 'card') {
-          fillCard(item);
-        } else {
-          fillCredentials(item.username || '', item.password || '');
-        }
+        const latest = mode === 'card' ? await fetchCards() : await fetchMatchesForCurrentHost();
+        const current = latest.find(record => record.id === item.id && record.accountId === item.accountId);
+        if (!current || !btn.isConnected) return hideAutofillMenu();
+        if (mode === 'card') fillCard(current);
+        else fillCredentials(current.username || '', current.password || '');
       });
       list.appendChild(btn);
     }
@@ -700,7 +703,7 @@
       return;
     }
 
-    if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'l') {
+    if (event.isTrusted && (event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'l') {
       const matches = await fetchMatchesForCurrentHost();
       if (matches.length > 0) {
         event.preventDefault();
