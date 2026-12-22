@@ -149,3 +149,8 @@ svg {flex:none}
   .paper .glass-panel:not(.paper-detail) {padding:16px!important}
   .paper-footer {flex-wrap:wrap}
 }
+.paper-quit {margin:auto;width:min(420px,92vw);padding:26px;background:var(--bg-secondary);color:var(--text-primary);border:var(--border-subtle);border-radius:12px}
+.paper-quit::backdrop {background:#0007}
+.paper-quit h2 {font:26px/1.25 var(--serif);overflow-wrap:anywhere}
+.paper-quit div {display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap;margin-top:24px}
+.paper-quit button {padding:10px 16px;border-radius:6px}

@@ -74,7 +74,7 @@ jobs:
             gh release upload "$TAG" "dist-ext/${ZIP_NAME}" --clobber
           else
             gh release create "$TAG" "dist-ext/${ZIP_NAME}" \
-              --title "Aegis Vault Browser Extension v${EXT_VERSION}" \
+              --latest=false --title "Aegis Vault Browser Extension v${EXT_VERSION}" \
               --notes "Browser extension release \`v${EXT_VERSION}\` for Firefox, Zen, Opera GX, Chrome, Brave, and Edge."
           fi
 

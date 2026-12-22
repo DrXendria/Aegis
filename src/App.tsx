@@ -1,11 +1,13 @@
+import ClosePrompt from './components/ClosePrompt';
 import { nativeCrypto, type VaultKey } from './nativeCrypto';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Login from './components/Login';
 import Vault from './components/Vault';
 import type { LocalAccount } from './localStore';
 
 function App() {
+  const pendingWrites = useRef(Promise.resolve());
   const { t } = useTranslation();
   const [cryptoKey, setCryptoKey] = useState<VaultKey | null>(null);
   const [account, setAccount] = useState<LocalAccount | null>(null);
@@ -30,6 +32,7 @@ function App() {
         <Login onUnlock={handleUnlock} />
       ) : (
         <Vault
+          trackWrites={writes => { pendingWrites.current = writes; }}
           cryptoKey={cryptoKey}
           userId={account.id}
           userEmail={account.email}
@@ -38,6 +41,7 @@ function App() {
           onMasterKeyChange={(newKey) => handleUnlock(newKey, account)}
         />
       )}
+      <ClosePrompt writes={pendingWrites} />
       <div className="developer-credit">
         {t('developed_by')}
       </div>

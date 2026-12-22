@@ -59,9 +59,9 @@ jobs:
             - 🧩 **Browser Extension (Opera GX / Chrome / Brave / Edge / Firefox):** 100% local Autofill & Auto-Save via authenticated `127.0.0.1` bridge (zero cloud).
             - 🔒 **100% Local Zero-Knowledge Architecture:** AES-256-GCM + PBKDF2 (600,000 rounds), zero cloud dependency.
             - 🔑 **Full Account & Master Password Management:** Change email, Layer-1 account password, Layer-2 Master Password (atomic vault re-encryption), or permanently delete local account.
-            - 💱 **22 Currencies (100% Offline):** Smart currency ordering by app language with exact per-currency monthly totals.
+            - 💱 **32 Currencies (100% Offline):** Smart currency ordering by app language with exact per-currency monthly totals.
             - 💾 **Atomic Saves & Automatic 2-Week Encrypted Disk Backups:** Crash-safe `.tmp` + `.bak` writes and automatic backups in `Documents/Aegis-Backups`.
-            - 🌍 **25 Global Languages:** 100% native localization.
+            - 🌍 **37 languages:** Paper light and dark themes for desktop and browser extension, including RTL layouts.
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}

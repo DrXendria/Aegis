@@ -10,7 +10,7 @@ const dictionaries = i18n.options.resources;
 const popup = {};
 runInNewContext(await readFile('browser-extension/locales.js','utf8'),popup);
 const read = path => readFile(path,'utf8');
-const source = (await Promise.all(['src/components/Vault.tsx','src/components/Login.tsx','src/App.tsx','src/localStore.ts','src/categories.ts'].map(read))).join('\n');
+const source = (await Promise.all(['src/components/Vault.tsx','src/components/Login.tsx','src/App.tsx','src/components/ClosePrompt.tsx','src/localStore.ts','src/categories.ts'].map(read))).join('\n');
 const extension = (await Promise.all(['browser-extension/popup/popup.js','browser-extension/popup/popup.html','browser-extension/content.js'].map(read))).join('\n');
 const required = [...source.matchAll(/\bt\(\s*['"]([\w.]+)['"]|nameKey: '([\w.]+)'/g)].map(m=>m[1]||m[2]);
 const extKeys = [...extension.matchAll(/(?:\btr\(|data-(?:i|placeholder)=)['"]([\w.]+)['"]/g)].map(m=>m[1]);

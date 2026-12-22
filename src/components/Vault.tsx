@@ -76,6 +76,7 @@ import 'react-swipeable-list/dist/styles.css';
 import { CustomDropdown } from './CustomDropdown';
 
 interface VaultProps {
+  trackWrites: (writes: Promise<void>) => void;
   cryptoKey: VaultKey;
   userId: string;
   userEmail: string;
@@ -110,7 +111,7 @@ interface LocalEncryptedBackup {
 
 const timestamp = () => Date.now();
 
-const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onAccountUpdate, onMasterKeyChange }) => {
+const Vault: React.FC<VaultProps> = ({ trackWrites, cryptoKey, userId, userEmail, onLock, onAccountUpdate, onMasterKeyChange }) => {
   const { t, i18n } = useTranslation();
   const [entries, renderEntries] = useState<PasswordEntry[]>([]);
   const [customCategories, setCustomCategories] = useState<CustomCategory[]>([]);
@@ -558,6 +559,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       return operation();
     });
     pendingWrites.current = result.then(() => undefined, () => undefined);
+    trackWrites(pendingWrites.current);
     return result;
   };
 

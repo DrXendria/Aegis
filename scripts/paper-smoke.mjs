@@ -109,6 +109,35 @@ try {
     if(lang!=='tr')await inside(lang);
     if(lang==='ar')await snap('rtl');
   }
+  // Emulate Tauri's event transport, keeping the real window API and React dialog.
+  await p.addInitScript(()=>{
+    window.destroyCount = 0;
+    window.__TAURI_INTERNALS__ = {
+      metadata:{currentWindow:{label:'main'}},
+      transformCallback:fn=>fn,
+      invoke:async (command,args)=>{
+        if(command==='desktop_crypto') return true;
+        if(command==='plugin:event|listen' && args.event==='tauri://close-requested'){
+          window.requestClose=()=>args.handler({event:args.event,id:1,payload:null});
+          return 1;
+        }
+        if(command==='plugin:window|destroy') window.destroyCount++;
+      }
+    };
+  });
+  await p.goto('https://aegis.test/?tr');
+  await p.waitForFunction(()=>typeof window.requestClose==='function');
+  const prompt=p.locator('dialog.paper-quit');
+  await p.evaluate(async()=>{await window.requestClose();await window.requestClose();});
+  await prompt.waitFor();
+  await p.keyboard.press('Escape');
+  await prompt.waitFor({state:'hidden'});
+  await p.evaluate(()=>window.requestClose());
+  await prompt.getByText('İptal',{exact:true}).click();
+  assert.equal(await p.evaluate(()=>window.destroyCount),0);
+  await p.evaluate(()=>window.requestClose());
+  await prompt.getByText('Kapat',{exact:true}).click();
+  await p.waitForFunction(()=>window.destroyCount===1);
   assert.deepEqual(errors,[]);
   console.log('Paper vault smoke passed in 37 locales');
 } finally { await b.close(); }
