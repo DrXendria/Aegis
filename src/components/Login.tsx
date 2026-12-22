@@ -336,7 +336,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
               marginBottom: '16px',
               border: '1px solid rgba(52, 211, 153, 0.3)',
             }}>
-              <KeyRound size={34} style={{ color: '#34d399' }} strokeWidth={1.7} />
+              <KeyRound size={34} style={{ color: 'var(--positive)' }} strokeWidth={1.7} />
             </div>
             <h2 className="elite-gradient-text" style={{ fontSize: '23px', fontWeight: 600, textAlign: 'center', marginBottom: '8px' }}>
               {t('rec_save_title')}
@@ -356,7 +356,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
             fontSize: '14px',
             fontWeight: 600,
             letterSpacing: '0.8px',
-            color: '#34d399',
+            color: 'var(--positive)',
             wordBreak: 'break-all',
             userSelect: 'all',
             marginBottom: '14px',
@@ -402,7 +402,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
               type="checkbox"
               checked={recoveryConfirmed}
               onChange={(e) => setRecoveryConfirmed(e.target.checked)}
-              style={{ accentColor: '#34d399', width: '16px', height: '16px', cursor: 'pointer' }}
+              style={{ accentColor: 'var(--positive)', width: '16px', height: '16px', cursor: 'pointer' }}
             />
             <span>{t('rec_confirm_check')}</span>
           </label>
@@ -551,7 +551,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
                     lineHeight: '1.45',
                     color: 'var(--text-secondary)',
                   }}>
-                    <CheckCircle2 size={15} style={{ color: '#34d399', flexShrink: 0 }} />
+                    <CheckCircle2 size={15} style={{ color: 'var(--positive)', flexShrink: 0 }} />
                     <span>{t('reg_local_notice')}</span>
                   </div>
                 )}
@@ -613,7 +613,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
         ) : recoveringMaster ? (
           <form onSubmit={handleMasterRecovery} className="flex-col gap-4 animate-slide-up">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: 'rgba(255,255,255,0.03)', padding: '8px 16px', borderRadius: '20px', width: 'fit-content', margin: '0 auto 12px auto', border: '1px solid rgba(255,255,255,0.05)' }}>
-              <KeyRound size={14} style={{ color: '#34d399' }} />
+              <KeyRound size={14} style={{ color: 'var(--positive)' }} />
               <span style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 500 }}>{email}</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -671,7 +671,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
         ) : (
           <form onSubmit={handleMasterUnlock} className="flex-col gap-4 animate-slide-up">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '16px', background: 'rgba(255,255,255,0.03)', padding: '8px 16px', borderRadius: '20px', width: 'fit-content', margin: '0 auto 24px auto', border: '1px solid rgba(255,255,255,0.05)' }}>
-              <CheckCircle2 size={14} style={{ color: '#4CC38A' }} />
+              <CheckCircle2 size={14} style={{ color: 'var(--positive)' }} />
               <span style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 500 }}>{email}</span>
             </div>
             <div style={{ position: 'relative' }}>
@@ -720,7 +720,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
                 type="button"
                 onClick={() => { setRecoveringMaster(true); setError(''); }}
                 className="w-full"
-                style={{ background: 'transparent', border: 'none', color: '#34d399', fontSize: '13px', cursor: 'pointer', padding: '6px' }}
+                style={{ background: 'transparent', border: 'none', color: 'var(--positive)', fontSize: '13px', cursor: 'pointer', padding: '6px' }}
               >
                 {t('rec_forgot_vault')}
               </button>

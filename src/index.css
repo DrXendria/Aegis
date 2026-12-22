@@ -171,56 +171,42 @@ select.neon-input option {
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: all var(--transition-smooth);
+  transition: border-color .12s ease;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   box-shadow: var(--shadow-input);
 }
 
-.neon-btn:hover {
-  background: var(--bg-primary);
-  transform: translateY(-1px);
-}
-
-.neon-btn:active {
-  transform: translateY(1px);
+.neon-btn:enabled:hover {
+  background: var(--hover);
+  color: var(--text-primary);
+  border-color: var(--text-secondary);
 }
 
 .neon-btn.primary {
-  background: var(--accent-color);
+  background: var(--text-primary);
   color: var(--bg-primary);
-  border: none;
+  border-color: transparent;
   font-weight: 600;
-  box-shadow: 0 8px 16px rgba(255, 255, 255, 0.1);
 }
 
-[data-theme="light"] .neon-btn.primary {
-  background: #ffffff;
-  color: #000000;
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
-  border: 1px solid rgba(0, 0, 0, 0.1);
-}
-
-.neon-btn.primary:hover {
+.neon-btn.primary:enabled:is(:hover,:active) {
   background: var(--accent-hover);
-  box-shadow: 0 12px 20px rgba(255, 255, 255, 0.15);
-}
-
-[data-theme="light"] .neon-btn.primary:hover {
-  background: #f8f9fa;
-  box-shadow: 0 12px 20px rgba(0, 0, 0, 0.2);
+  color: var(--bg-primary);
+  border-color: transparent;
 }
 
 .neon-btn.danger {
   color: var(--accent-danger);
-  border-color: rgba(229, 72, 77, 0.2);
-  background: rgba(229, 72, 77, 0.05);
+  border-color: rgba(229, 72, 77, 0.3);
+  background: var(--bg-secondary);
 }
 
-.neon-btn.danger:hover {
+.neon-btn.danger:enabled:is(:hover,:active) {
   background: var(--accent-danger);
-  color: #fff;
+  color: var(--bg-primary);
+  border-color: transparent;
 }
 
 /* Custom Scrollbar */

@@ -1662,7 +1662,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   const renderContent = () => {
     if (activeTab === 'profile') {
       return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '32px', maxWidth: '800px', margin: '0 auto', paddingBottom: '64px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '32px', paddingBottom: '64px' }}>
           
           {/* User Profile Card */}
           <div className="glass-panel" style={{ padding: '32px', display: 'flex', alignItems: 'center', gap: '24px' }}>
@@ -1825,25 +1825,25 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }}>
                   <div style={{ padding: '12px', borderRadius: '10px', background: 'rgba(52, 211, 153, 0.08)', border: '1px solid rgba(52, 211, 153, 0.25)' }}>
                     <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>{t('score')}</div>
-                    <div style={{ fontSize: '22px', fontWeight: 700, color: healthReport.score >= 80 ? '#34d399' : healthReport.score >= 50 ? '#fbbf24' : '#f87171' }}>
+                    <div style={{ fontSize: '22px', fontWeight: 700, color: healthReport.score >= 80 ? 'var(--positive)' : healthReport.score >= 50 ? 'var(--warning)' : 'var(--accent-danger)' }}>
                       {healthReport.score}%
                     </div>
                   </div>
                   <div style={{ padding: '12px', borderRadius: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border-subtle)' }}>
                     <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>{t('weak_passwords')}</div>
-                    <div style={{ fontSize: '20px', fontWeight: 600, color: healthReport.weak.length > 0 ? '#f87171' : '#34d399' }}>
+                    <div style={{ fontSize: '20px', fontWeight: 600, color: healthReport.weak.length > 0 ? 'var(--accent-danger)' : 'var(--positive)' }}>
                       {healthReport.weak.length}
                     </div>
                   </div>
                   <div style={{ padding: '12px', borderRadius: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border-subtle)' }}>
                     <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>{t('reused')}</div>
-                    <div style={{ fontSize: '20px', fontWeight: 600, color: healthReport.reused.length > 0 ? '#fbbf24' : '#34d399' }}>
+                    <div style={{ fontSize: '20px', fontWeight: 600, color: healthReport.reused.length > 0 ? 'var(--warning)' : 'var(--positive)' }}>
                       {healthReport.reused.length}
                     </div>
                   </div>
                   <div style={{ padding: '12px', borderRadius: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border-subtle)' }}>
                     <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>{t('password_old_badge')}</div>
-                    <div style={{ fontSize: '20px', fontWeight: 600, color: healthReport.old.length > 0 ? '#fbbf24' : '#34d399' }}>
+                    <div style={{ fontSize: '20px', fontWeight: 600, color: healthReport.old.length > 0 ? 'var(--warning)' : 'var(--positive)' }}>
                       {healthReport.old.length}
                     </div>
                   </div>
@@ -1900,7 +1900,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   fontSize: '13px',
                   background: accountStatus.type === 'ok' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
                   border: `1px solid ${accountStatus.type === 'ok' ? 'rgba(16, 185, 129, 0.35)' : 'rgba(239, 68, 68, 0.35)'}`,
-                  color: accountStatus.type === 'ok' ? '#34d399' : '#f87171',
+                  color: accountStatus.type === 'ok' ? 'var(--positive)' : 'var(--accent-danger)',
                 }}
               >
                 {accountStatus.text}
@@ -2131,7 +2131,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   gap: '10px',
                   flexWrap: 'wrap',
                 }}>
-                  <code style={{ color: '#34d399', fontSize: '13px', fontWeight: 600, userSelect: 'all', wordBreak: 'break-all' }}>
+                  <code style={{ color: 'var(--positive)', fontSize: '13px', fontWeight: 600, userSelect: 'all', wordBreak: 'break-all' }}>
                     {generatedRecoveryKey}
                   </code>
                   <button
@@ -2167,7 +2167,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 }
               }}
             >
-              <strong style={{ fontSize: '14px', color: '#f87171' }}>{t('sec_delete_title')}</strong>
+              <strong style={{ fontSize: '14px', color: 'var(--accent-danger)' }}>{t('sec_delete_title')}</strong>
               <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)' }}>
                 {t('sec_delete_desc')}
               </p>
@@ -2231,12 +2231,13 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     }
 
     if (activeTab === 'mobile') {
+      const bookmarklet = "javascript:(function(){prompt('Aegis:',location.href);})();";
       return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', maxWidth: '850px', margin: '0 auto', paddingBottom: '64px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', paddingBottom: '64px' }}>
           
-          <div className="glass-panel" style={{ padding: '28px', borderLeft: '4px solid #00f0ff' }}>
+          <div className="glass-panel" style={{ padding: '28px' }}>
             <div className="flex-center gap-3" style={{ justifyContent: 'flex-start', marginBottom: '8px' }}>
-              <Smartphone size={24} style={{ color: '#00f0ff' }} />
+              <Smartphone size={24} style={{ color: 'var(--text-primary)' }} />
               <h3 style={{ fontSize: '20px', fontWeight: 600, margin: 0 }}>{t("mobile_companion") || "Mobil & Hızlı Erişim"}</h3>
             </div>
             <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.6, margin: 0 }}>
@@ -2244,13 +2245,13 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
             </p>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '20px' }}>
+          <div className="paper-mobile-grid">
             
             {/* Android AutoFill Service Card */}
             <div className="glass-panel flex-col gap-4" style={{ padding: '24px' }}>
               <div className="flex-center gap-3" style={{ justifyContent: 'flex-start' }}>
-                <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'rgba(0, 240, 255, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Key size={20} style={{ color: '#00f0ff' }} />
+                <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'var(--hover)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Key size={20} style={{ color: 'var(--text-primary)' }} />
                 </div>
                 <div>
                   <h4 style={{ margin: 0, fontSize: '16px' }}>{t("android_autofill_title")}</h4>
@@ -2260,7 +2261,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
               <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
                 {t("android_autofill_desc")}
               </p>
-              <div style={{ fontSize: '12px', color: '#00f0ff', background: 'rgba(0, 240, 255, 0.08)', padding: '10px 14px', borderRadius: '8px', border: '1px solid rgba(0, 240, 255, 0.2)' }}>
+              <div style={{ fontSize: '12px', color: 'var(--text-primary)', background: 'var(--hover)', padding: '10px 14px', borderRadius: '8px', border: 'var(--border-subtle)' }}>
                 ⚙️ {t("android_autofill_setup")}
               </div>
             </div>
@@ -2268,8 +2269,8 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
             {/* Cross-App Auto-Save Card */}
             <div className="glass-panel flex-col gap-4" style={{ padding: '24px' }}>
               <div className="flex-center gap-3" style={{ justifyContent: 'flex-start' }}>
-                <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'rgba(168, 85, 247, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Shield size={20} style={{ color: '#a855f7' }} />
+                <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'var(--hover)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Shield size={20} style={{ color: 'var(--text-primary)' }} />
                 </div>
                 <div>
                   <h4 style={{ margin: 0, fontSize: '16px' }}>{t("cross_app_save_title")}</h4>
@@ -2279,7 +2280,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
               <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: 0 }}>
                 {t("cross_app_save_desc")}
               </p>
-              <div style={{ fontSize: '12px', color: '#a855f7', background: 'rgba(168, 85, 247, 0.08)', padding: '10px 14px', borderRadius: '8px', border: '1px solid rgba(168, 85, 247, 0.2)' }}>
+              <div style={{ fontSize: '12px', color: 'var(--text-primary)', background: 'var(--hover)', padding: '10px 14px', borderRadius: '8px', border: 'var(--border-subtle)' }}>
                 🔒 {t("zero_knowledge_note")}
               </div>
             </div>
@@ -2287,8 +2288,8 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
             {/* Mobile PWA Installation */}
             <div className="glass-panel flex-col gap-3" style={{ padding: '24px' }}>
               <div className="flex-center gap-3" style={{ justifyContent: 'flex-start' }}>
-                <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'rgba(34, 197, 94, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Smartphone size={20} style={{ color: '#22c55e' }} />
+                <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'var(--hover)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Smartphone size={20} style={{ color: 'var(--text-primary)' }} />
                 </div>
                 <div>
                   <h4 style={{ margin: 0, fontSize: '16px' }}>{t("pwa_title")}</h4>
@@ -2304,8 +2305,8 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
             {/* Bookmarklet */}
             <div className="glass-panel flex-col gap-3" style={{ padding: '24px' }}>
               <div className="flex-center gap-3" style={{ justifyContent: 'flex-start' }}>
-                <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'rgba(234, 179, 8, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Sparkles size={20} style={{ color: '#eab308' }} />
+                <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'var(--hover)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Sparkles size={20} style={{ color: 'var(--text-primary)' }} />
                 </div>
                 <div>
                   <h4 style={{ margin: 0, fontSize: '16px' }}>{t("bookmarklet_title")}</h4>
@@ -2315,22 +2316,15 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
               <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>
                 {t("bookmarklet_desc")}
               </p>
-              <div style={{ 
-                background: 'rgba(0,0,0,0.3)', 
-                padding: '10px', 
-                borderRadius: '8px', 
-                fontFamily: 'monospace', 
-                fontSize: '11px', 
-                color: '#00f0ff',
-                overflowX: 'auto',
-                whiteSpace: 'nowrap'
-              }}>
-                javascript:(function()&#123;prompt('Aegis:',location.href);&#125;)();
-              </div>
-              <button 
-                onClick={() => {
-                  navigator.clipboard.writeText("javascript:(function(){prompt('Aegis:',location.href);})();");
-                  showToast(t("bookmarklet_copied"));
+              <code className="paper-bookmark" dir="ltr">{bookmarklet}</code>
+              <button
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(bookmarklet);
+                    showToast(t("bookmarklet_copied"));
+                  } catch {
+                    showToast(t("error"));
+                  }
                 }}
                 className="neon-btn flex-center gap-2" 
                 style={{ padding: '8px 14px', fontSize: '12px', alignSelf: 'flex-start' }}
@@ -2347,7 +2341,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
 
     if (activeTab === 'data') {
       return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '32px', maxWidth: '850px', margin: '0 auto', paddingBottom: '64px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '32px', paddingBottom: '64px' }}>
           
           <input 
             type="file" 
@@ -2403,7 +2397,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
           <div className="glass-panel flex-col gap-6" style={{ padding: '32px' }}>
             <div>
               <div className="flex-center gap-2" style={{ justifyContent: 'flex-start', marginBottom: '8px' }}>
-                <Download size={22} style={{ color: '#22c55e' }} />
+                <Download size={22} style={{ color: 'var(--positive)' }} />
                 <h3 style={{ fontSize: '20px', fontWeight: 600, margin: 0 }}>{t("export_data") || "Verileri Dışa Aktar (JSON)"}</h3>
               </div>
               <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.6, margin: 0 }}>
@@ -2425,7 +2419,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
           <div className="glass-panel flex-col gap-6" style={{ padding: '32px', borderLeft: '4px solid #22c55e' }}>
             <div>
               <div className="flex-center gap-2" style={{ justifyContent: 'flex-start', marginBottom: '8px' }}>
-                <Database size={22} style={{ color: '#22c55e' }} />
+                <Database size={22} style={{ color: 'var(--positive)' }} />
                 <h3 style={{ fontSize: '20px', fontWeight: 600, margin: 0 }}>{t("local_backup_title")}</h3>
               </div>
               <p style={{ color: 'var(--text-secondary)', fontSize: '14px', lineHeight: 1.6, margin: 0 }}>
@@ -2437,7 +2431,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 </p>
               )}
               {localBackupMeta && localBackupMeta.count > 0 ? (
-                <p style={{ color: '#22c55e', fontSize: '13px', marginTop: '10px', marginBottom: 0 }}>
+                <p style={{ color: 'var(--positive)', fontSize: '13px', marginTop: '10px', marginBottom: 0 }}>
                   {t("last_backup_label")} <strong>{localBackupMeta.count} {t("entries_count_unit")}</strong> ({new Date(localBackupMeta.savedAt).toLocaleString(i18n.language)})
                 </p>
               ) : (
@@ -2461,7 +2455,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 <strong>{t("biweekly_backup_title")}</strong> {t("biweekly_backup_desc")}
               </p>
               {diskBackupMeta ? (
-                <p style={{ color: '#22c55e', fontSize: '12px', margin: '0 0 12px 0', wordBreak: 'break-all' }}>
+                <p style={{ color: 'var(--positive)', fontSize: '12px', margin: '0 0 12px 0', wordBreak: 'break-all' }}>
                   {t("last_disk_backup")} {new Date(diskBackupMeta.savedAt).toLocaleString(i18n.language)} — {t("next_disk_backup")} {new Date(diskBackupMeta.savedAt + TWO_WEEKS_MS).toLocaleDateString(i18n.language)}<br />
                   {t("backup_location")} {diskBackupMeta.path}
                 </p>
@@ -2554,7 +2548,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
         <div className="glass-panel flex-col flex-center" style={{ padding: '64px 24px', opacity: 0.7, marginTop: '24px' }}>
           {activeTab === 'old' ? (
             <>
-              <Clock size={48} style={{ marginBottom: '16px', color: '#22c55e' }} />
+              <Clock size={48} style={{ marginBottom: '16px', color: 'var(--positive)' }} />
               <p style={{ color: 'var(--text-secondary)', fontSize: '16px', fontWeight: 500 }}>
                 {t("no_old_passwords")}
               </p>
@@ -2823,7 +2817,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                       }}
                     >
                       {orderedCurrencies.map((c) => (
-                        <option key={c.code} value={c.code} style={{ background: '#141416', color: '#ededed' }}>
+                        <option key={c.code} value={c.code} style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>
                           {c.label}
                         </option>
                       ))}
@@ -2940,7 +2934,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   }}
                 >
                   {allCategoriesList.map(cat => (
-                    <option key={cat.id} value={cat.id} style={{ background: '#141416', color: '#ededed' }}>
+                    <option key={cat.id} value={cat.id} style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>
                       {cat.name}
                     </option>
                   ))}

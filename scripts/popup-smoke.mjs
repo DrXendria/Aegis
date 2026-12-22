@@ -1,3 +1,4 @@
+import { checkContrast } from './button-contrast.mjs';
 // Render packaged popup files against synthetic browser APIs, separately from
 // the real extension integration tests in browser-smoke.mjs.
 import { existsSync } from 'node:fs';
@@ -45,6 +46,7 @@ try {
     if(process.env.AEGIS_PREVIEW && ['tr','en','ar'].includes(lang)) {
       await p.locator('body').screenshot({path:process.env.AEGIS_PREVIEW+'/popup-'+lang+'.png'});
     }
+    if(['tr','en'].includes(lang)) await checkContrast(p.locator('.fill').first());
     if(lang==='tr'){
       await p.fill('#search-input','a');
       await p.fill('#search-input','ab');

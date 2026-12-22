@@ -1,3 +1,4 @@
+import { checkContrast } from './button-contrast.mjs';
 // Run against the production bundle and isolated synthetic browser storage only.
 import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -61,6 +62,8 @@ try {
   await inside('tr');
   const snap=async name=>{if(process.env.AEGIS_PREVIEW)await p.screenshot({path:process.env.AEGIS_PREVIEW+'/'+name+'.png'});};
   await snap('app');
+  await checkContrast(p.locator('.paper-heading .primary'));
+  await checkContrast(p.locator('.paper-bar nav [aria-pressed=true]'));
   const nav=n=>p.locator('.paper-bar nav button').nth(n).click();
   const type=n=>p.locator('.paper-options nav button').nth(n).click();
   await nav(1);
@@ -80,11 +83,28 @@ try {
   await snap('security');
   await nav(3);
   await snap('settings');
+  await checkContrast(p.locator('.neon-btn.danger').first());
+  await p.locator('.paper-subnav button').last().click();
+  const code = p.locator('.paper-bookmark');
+  await code.waitFor();
+  for (const width of [1695, 400]) {
+    await p.setViewportSize({width,height:976});
+    assert.ok(await code.evaluate(el => {
+      const style = getComputedStyle(el);
+      return el.scrollWidth <= el.clientWidth + 1 && style.color !== style.backgroundColor &&
+        el.getBoundingClientRect().right <= innerWidth;
+    }));
+    if(width===1695) assert.ok((await code.boundingBox()).width > 600);
+    await snap('mobile-'+width);
+  }
+  await p.setViewportSize({width:800,height:600});
   await nav(0);
   await p.locator('.paper-tools [data-menu]').first().locator('button').first().click();
   await p.locator('.paper-pop button').nth(1).click();
   assert.equal(await p.locator('html').getAttribute('data-theme'),'dark');
   await snap('dark');
+  await checkContrast(p.locator('.paper-heading .primary'));
+  await checkContrast(p.locator('.paper-bar nav [aria-pressed=true]'));
   for(const lang of Object.keys(i18n.options.resources)){
     if(lang!=='tr')await inside(lang);
     if(lang==='ar')await snap('rtl');
