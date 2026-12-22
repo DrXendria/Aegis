@@ -1,5 +1,6 @@
-mod storage;
 mod bridge;
+mod device;
+mod storage;
 
 use bridge::{BridgeCard, BridgeEntry, BridgeInfo, BridgeState, SharedBridgeState, BRIDGE_PORT};
 use std::sync::{Arc, Mutex};
@@ -37,7 +38,7 @@ fn save_encrypted_backup(
     std::fs::create_dir_all(&backup_dir).map_err(|e| e.to_string())?;
 
     let file_path = backup_dir.join(&safe_name);
-    storage::create_backup(&backup_dir, &safe_name, &content).map_err(|e|e.to_string())?;
+    storage::create_backup(&backup_dir, &safe_name, &content).map_err(|e| e.to_string())?;
     Ok(file_path.to_string_lossy().to_string())
 }
 
@@ -98,25 +99,37 @@ pub fn run() {
         builder = builder.plugin(tauri_plugin_haptics::init());
     }
 
+    #[cfg(target_os = "android")]
+    {
+        builder = builder.plugin(device::init());
+    }
+    #[cfg(target_os = "ios")]
+    {
+        builder = builder.plugin(tauri_plugin_keystore::init());
+    }
     builder
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
-            let handle = app.handle().clone();
             app.manage(storage::Store::open(app.path().app_data_dir()?)?);
-            let token = bridge::load_or_create_token(&handle);
-            let shared: SharedBridgeState = Arc::new(Mutex::new(BridgeState {
-                token,
-                unlocked: false,
-                account_id: String::new(),
-                pending: Default::default(),
-                entries: Vec::new(),
-                cards: Vec::new(),
-            }));
-            app.manage(Arc::clone(&shared));
-            bridge::start_bridge_server(handle, shared);
+            #[cfg(desktop)]
+            {
+                let handle = app.handle().clone();
+                let token = bridge::load_or_create_token(&handle);
+                let shared: SharedBridgeState = Arc::new(Mutex::new(BridgeState {
+                    token,
+                    unlocked: false,
+                    account_id: String::new(),
+                    pending: Default::default(),
+                    entries: Vec::new(),
+                    cards: Vec::new(),
+                }));
+                app.manage(Arc::clone(&shared));
+                bridge::start_bridge_server(handle, shared);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            device::device_key,
             storage::read_local_file,
             storage::write_local_file,
             storage::commit_account_change,

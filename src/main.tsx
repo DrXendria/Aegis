@@ -4,6 +4,9 @@ import './index.css'
 import './i18n'
 import App from './App.tsx'
 
+// Remove the legacy plaintext biometric cache, including on desktop upgrades.
+localStorage.removeItem('aegis_master');
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

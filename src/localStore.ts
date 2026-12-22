@@ -523,7 +523,7 @@ export async function resetLocalAccountPasswordWithRecoveryKey(
   return updatedAccount;
 }
 
-function deriveSaltForAccountId(accountId: string): Uint8Array {
+export function deriveSaltForAccountId(accountId: string): Uint8Array {
   const encoder = new TextEncoder();
   const salt = new Uint8Array(16);
   const uidBytes = encoder.encode(accountId);

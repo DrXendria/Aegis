@@ -1,6 +1,4 @@
 use serde::{Deserialize, Serialize};
-use std::collections::hash_map::RandomState;
-use std::hash::{BuildHasher, Hasher};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
@@ -73,41 +71,37 @@ pub struct BridgeState {
 pub type SharedBridgeState = Arc<Mutex<BridgeState>>;
 
 fn generate_token() -> String {
-    let mut out = String::with_capacity(32);
-    for _ in 0..4 {
-        let s = RandomState::new();
-        let mut h = s.build_hasher();
-        h.write_u64(
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos() as u64)
-                .unwrap_or(0),
-        );
-        out.push_str(&format!("{:08x}", (h.finish() & 0xffff_ffff) as u32));
-    }
-    out
+    let mut bytes = [0_u8; 32];
+    getrandom::fill(&mut bytes).expect("Operating system randomness unavailable");
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
+#[cfg(desktop)]
 pub fn load_or_create_token(app: &AppHandle) -> String {
-    if let Ok(data_dir) = app.path().app_data_dir() {
-        let _ = std::fs::create_dir_all(&data_dir);
-        let token_path = data_dir.join("bridge_token");
-        if let Ok(existing) = std::fs::read_to_string(&token_path) {
-            let trimmed = existing.trim().to_string();
-            if trimmed.len() >= 16 {
-                return trimmed;
+    // Do not create a new plaintext token file if a desktop keyring is unavailable.
+    let path = app.path().app_data_dir().ok().map(|dir| dir.join("bridge_token"));
+    let legacy = path.as_ref().and_then(|p| std::fs::read_to_string(p).ok())
+        .map(|s|s.trim().to_string()).filter(|s|s.len()>=16);
+    if let Ok(entry) = keyring::Entry::new("com.drxendria.aegis", "browser-bridge") {
+        match entry.get_password() {
+            Ok(token) if !token.is_empty() => {
+                if legacy.as_ref() == Some(&token) {
+                    if let Some(path) = path { let _ = std::fs::remove_file(path); }
+                }
+                return token;
             }
+            Err(keyring::Error::NoEntry) => {
+                let token = legacy.clone().unwrap_or_else(generate_token);
+                if entry.set_password(&token).is_ok() && entry.get_password().ok().as_ref() == Some(&token) {
+                    if let Some(path) = path { let _ = std::fs::remove_file(path); }
+                    return token;
+                }
+            }
+            _ => {}
         }
-        let fresh = generate_token();
-        let _ = std::fs::write(&token_path, &fresh);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&token_path, std::fs::Permissions::from_mode(0o600));
-        }
-        return fresh;
     }
-    generate_token()
+    eprintln!("Aegis desktop keyring unavailable. New pairings are session-only.");
+    legacy.unwrap_or_else(generate_token)
 }
 
 pub fn start_bridge_server(app: AppHandle, state: SharedBridgeState) {

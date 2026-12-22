@@ -1,3 +1,4 @@
+import { forgetDeviceKey } from '../deviceKey';
 import { credentialHost, parseCsvRows } from '../credentialData';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -1907,6 +1908,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                     writeLocalBackup(result.updatedVault.entries);
                     return result;
                   });
+                  await forgetDeviceKey(userId);
                   onMasterKeyChange?.(newKey);
                   setCurrMasterPass('');
                   setNewMasterPass('');
@@ -2045,6 +2047,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 try {
                   await serializeWrite(async () => {
                     await deleteLocalAccount(userId, deleteAccPass);
+                    await forgetDeviceKey(userId);
                     writingKey.current = null;
                     vaultFileRef.current = null;
                   });

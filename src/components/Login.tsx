@@ -33,11 +33,8 @@ const safeBiometricCheckStatus = async () => {
   } catch { return { isAvailable: false }; }
 };
 
-const safeBiometricAuthenticate = async (reason: string) => {
-  const mod = await import('@tauri-apps/plugin-biometric');
-  return mod.authenticate(reason);
-};
-
+import { enrollDeviceKey, forgetDeviceKey, hasDeviceKey, unlockWithDevice } from '../deviceKey';
+import { deriveSaltForAccountId } from '../localStore';
 import { deriveKeyFromMasterPassword } from '../crypto';
 import {
   getActiveAccount,
@@ -68,7 +65,6 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
   const [userName, setUserName] = useState('');
   const [hasVaultRecovery, setHasVaultRecovery] = useState(false);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
-  const [savedMasterPassword, setSavedMasterPassword] = useState('');
 
   // Recovery Key onboarding modal state (shown once on first vault creation)
   const [pendingRecovery, setPendingRecovery] = useState<{
@@ -99,13 +95,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
     const checkBio = async () => {
       try {
         const status = await safeBiometricCheckStatus();
-        if (status.isAvailable) {
-          setBiometricAvailable(true);
-          const saved = localStorage.getItem('aegis_master');
-          if (saved) setSavedMasterPassword(saved);
-        } else {
-          localStorage.removeItem('aegis_master');
-        }
+        setBiometricAvailable(status.isAvailable);
       } catch (e) {
         console.warn("Biometrics not available or not supported on this platform.", e);
       }
@@ -206,9 +196,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
         recoveryKeyInput,
         newPasswordInput
       );
-      if (biometricAvailable) {
-        localStorage.setItem('aegis_master', newPasswordInput);
-      }
+      await forgetDeviceKey(activeAccount.id);
       setRecoveringMaster(false);
       setRecoveryKeyInput('');
       setNewPasswordInput('');
@@ -237,13 +225,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
     setIsLoading(true);
     setError('');
     try {
-      const encoder = new TextEncoder();
-      const salt = new Uint8Array(16);
-      const uidBytes = encoder.encode(activeAccount.id);
-      for (let i = 0; i < Math.min(16, uidBytes.length); i++) {
-        salt[i] = uidBytes[i];
-      }
-      const key = await deriveKeyFromMasterPassword(pass, salt);
+      const key = await deriveKeyFromMasterPassword(pass, deriveSaltForAccountId(activeAccount.id));
       const result = await verifyOrInitMasterKey(activeAccount, key, pass);
       if (!result.valid) {
         setError(t("login_err_master_invalid") || "Ana şifre yanlış!");
@@ -252,7 +234,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
         return;
       }
       if (biometricAvailable) {
-        localStorage.setItem('aegis_master', pass);
+        await enrollDeviceKey(activeAccount.id, pass).catch(() => {});
       }
       if (result.recoveryKey) {
         setPendingRecovery({
@@ -284,14 +266,16 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
   };
 
   const handleBiometricUnlock = async () => {
-    if (!savedMasterPassword) return;
+    if (!activeAccount || isLoading) return;
+    setIsLoading(true);
     try {
-      await safeBiometricAuthenticate(t("biometric_prompt") || 'Aegis kilidini açmak için parmak izinizi okutun');
-      setMasterPassword(savedMasterPassword);
-      performUnlock(savedMasterPassword);
-    } catch (e) {
-      setError(t("biometric_failed") || 'Biyometrik doğrulama başarısız oldu veya iptal edildi.');
+      const key = await unlockWithDevice(activeAccount);
+      if (localStorage.getItem('aegis_active_account_id') === activeAccount.id) onUnlock(key, activeAccount);
+    } catch {
+      setError(t("biometric_failed"));
       tryHaptic(() => safeNotificationFeedback('error'));
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -728,7 +712,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
               <span>{isLoading ? t("login_opening") : t("login_unlock")}</span>
               <Lock size={18} opacity={0.7} />
             </button>
-            {biometricAvailable && savedMasterPassword && (
+            {biometricAvailable && activeAccount && hasDeviceKey(activeAccount.id) && (
               <button
                 type="button"
                 onClick={handleBiometricUnlock}
