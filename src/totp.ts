@@ -10,6 +10,14 @@ export interface TotpConfig {
 
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
+function normalizeSecret(input: string) {
+  const value = input.replace(/[\s-]/g, '').toUpperCase();
+  const secret = value.replace(/=+$/, '');
+  if (!/^[A-Z2-7]{8,}$/.test(secret) || [1, 3, 6].includes(secret.length % 8)) return null;
+  if (value !== secret && (value.length % 8 || value.length - secret.length > 6)) return null;
+  return secret;
+}
+
 export function parseTotpInput(rawInput: string): TotpConfig | null {
   const trimmed = (rawInput || '').trim();
   if (!trimmed) return null;
@@ -17,11 +25,17 @@ export function parseTotpInput(rawInput: string): TotpConfig | null {
   if (trimmed.toLowerCase().startsWith('otpauth://')) {
     try {
       const url = new URL(trimmed);
-      const secret = (url.searchParams.get('secret') || '').replace(/[\s-]/g, '').toUpperCase();
-      if (!secret) return null;
-      const digitsRaw = parseInt(url.searchParams.get('digits') || '6', 10);
-      const periodRaw = parseInt(url.searchParams.get('period') || '30', 10);
-      const algRaw = (url.searchParams.get('algorithm') || 'SHA1').toUpperCase();
+      if (url.hostname.toLowerCase() !== 'totp' || url.username || url.password || url.port) return null;
+      const params = url.searchParams;
+      for (const name of ['secret', 'digits', 'period', 'algorithm']) {
+        if (params.getAll(name).length > 1) return null;
+      }
+      const secret = normalizeSecret(params.get('secret') ?? '');
+      const digits = params.get('digits') ?? '6';
+      const period = params.get('period') ?? '30';
+      const algRaw = (params.get('algorithm') ?? 'SHA1').toUpperCase();
+      if (!secret || !/^[68]$/.test(digits) || !/^[1-9]\d{0,2}$/.test(period)
+        || Number(period) > 120 || !/^SHA-?(1|256|512)$/.test(algRaw)) return null;
       const algorithm: TotpConfig['algorithm'] =
         algRaw === 'SHA256' || algRaw === 'SHA-256'
           ? 'SHA-256'
@@ -30,8 +44,8 @@ export function parseTotpInput(rawInput: string): TotpConfig | null {
             : 'SHA-1';
       return {
         secret,
-        digits: digitsRaw === 8 ? 8 : 6,
-        period: periodRaw > 0 && periodRaw <= 120 ? periodRaw : 30,
+        digits: Number(digits),
+        period: Number(period),
         algorithm,
       };
     } catch {
@@ -39,12 +53,8 @@ export function parseTotpInput(rawInput: string): TotpConfig | null {
     }
   }
 
-  const cleaned = trimmed.replace(/[\s-]/g, '').toUpperCase().replace(/=+$/, '');
-  if (cleaned.length < 8) return null;
-  for (let i = 0; i < cleaned.length; i++) {
-    if (!BASE32_ALPHABET.includes(cleaned[i])) return null;
-  }
-
+  const cleaned = normalizeSecret(trimmed);
+  if (!cleaned) return null;
   return {
     secret: cleaned,
     digits: 6,

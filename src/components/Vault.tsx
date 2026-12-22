@@ -281,7 +281,10 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     return { ...parsed, plaintextPassword: undefined, id: entryId };
   };
 
+  const loadGeneration = useRef(0);
   const fetchVault = async () => {
+    const generation = ++loadGeneration.current;
+    setIsVaultLoaded(false);
     setIsVaultLoading(true);
     setVaultLoadError(null);
     setDecryptionFailedCount(0);
@@ -302,6 +305,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
 
       if (!effectiveVault.keyCheck || await decryptData(effectiveVault.keyCheck.ciphertext,
         effectiveVault.keyCheck.iv, cryptoKey) !== 'AEGIS_KEY_VALID_V2') throw new Error('ERR_WRONG_VAULT_PASS');
+      if (generation !== loadGeneration.current) return;
       vaultFileRef.current = effectiveVault;
       setUserName(effectiveVault.userName || '');
       setAutoLockMinutes(
@@ -327,33 +331,39 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
           };
           try {
             const decrypted = await decryptEntryFromCloud(entryId, raw);
+            if (generation !== loadGeneration.current) return;
             decryptedEntries.push(decrypted);
           } catch (e) {
             console.error("Entry decryption failed:", entryId, e);
             failedCount += 1;
           }
+        } else {
+          failedCount += 1;
         }
       }
 
+      if (generation !== loadGeneration.current) return;
       if (!failedCount && Object.keys(encryptedMap).length > 0) {
         writeLocalBackup(encryptedMap);
       }
 
       setEntries(decryptedEntries);
       setDecryptionFailedCount(failedCount);
-      setIsVaultLoaded(true);
+      setIsVaultLoaded(failedCount === 0);
     } catch (err: any) {
+      if (generation !== loadGeneration.current) return;
       console.error("Failed to load local vault", err);
       setIsVaultLoaded(false);
       setVaultLoadError(getLocalizedStoreError(err, t, 'toast_vault_read_err'));
     } finally {
-      setIsVaultLoading(false);
+      if (generation === loadGeneration.current) setIsVaultLoading(false);
     }
   };
 
   useEffect(() => {
     setIsVaultLoaded(false);
     fetchVault();
+    return () => { loadGeneration.current++; };
   }, [userId, cryptoKey]);
 
   const [sessionId, setSessionId] = useState('');
@@ -521,7 +531,9 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   const writingKey = useRef<CryptoKey | null>(cryptoKey);
   const pendingWrites = useRef(Promise.resolve());
   const serializeWrite = <T,>(operation: () => Promise<T>) => {
+    const generation = loadGeneration.current;
     const result = pendingWrites.current.then(() => {
+      if (!isVaultLoaded || generation !== loadGeneration.current) throw new Error(t('toast_vault_read_err'));
       if (cryptoKey !== writingKey.current) throw new Error('Vault session changed');
       return operation();
     });
@@ -2413,7 +2425,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       );
     }
 
-    if (decryptionFailedCount > 0 && entries.length === 0) {
+    if (decryptionFailedCount > 0) {
       return (
         <div className="glass-panel flex-col flex-center" style={{ padding: '48px 24px', marginTop: '24px', borderColor: 'rgba(239, 68, 68, 0.35)' }}>
           <AlertTriangle size={44} style={{ marginBottom: '14px', color: 'var(--accent-danger)' }} />
