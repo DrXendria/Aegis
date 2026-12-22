@@ -1,13 +1,13 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
 
 PackageIdentifier: DrXendria.Aegis
-PackageVersion: 0.2.0
+PackageVersion: 0.5.0
 InstallerType: nullsoft
 Scope: user
 UpgradeBehavior: install
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/DrXendria/Aegis/releases/download/v0.2.0/Aegis_0.2.0_x64-setup.exe
-    InstallerSha256: A10A5DC128B67BCE19EF570B13C8EBFFA25B693E951A1514B2F940D6DE2094DB
+    InstallerUrl: https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_x64-setup.exe
+    InstallerSha256: 0FBA8B6312C8421B39C12DD772BE3F011B4B447542D07C9ABD6180BF6D6A60DF
 ManifestType: installer
 ManifestVersion: 1.6.0
