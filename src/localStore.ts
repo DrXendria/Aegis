@@ -93,6 +93,7 @@ async function readLocalText(filename: string): Promise<string | null> {
     const { invoke } = await import('@tauri-apps/api/core');
     return invoke<string | null>('read_local_file', { filename });
   }
+  restoreInterruptedChange();
   return localStorage.getItem(`aegis_fs_${filename}`);
 }
 
@@ -101,7 +102,7 @@ const recoveredFiles = new Set<string>();
 async function writeLocalText(filename: string, content: string): Promise<void> {
   if (isTauriRuntime()) {
     const { invoke } = await import('@tauri-apps/api/core');
-    await invoke<string>('write_local_file', { filename, content, preserveBackup: recoveredFiles.has(filename) });
+    await invoke<void>('write_local_file', { filename, content, preserveBackup: recoveredFiles.has(filename) });
     recoveredFiles.delete(filename);
     return;
   }
@@ -278,20 +279,74 @@ export async function writeVaultFile(
   await writeLocalText(filename, JSON.stringify(payload, null, 2));
 }
 
-// Roll back the account index if the second write fails.
+const JOURNAL_KEY = 'aegis_fs_transaction';
+
+function restoreInterruptedChange() {
+  const raw = localStorage.getItem(JOURNAL_KEY);
+  if (raw === null) return;
+  const { filename, previous } = JSON.parse(raw);
+  if (typeof filename !== 'string' || !/^vault_[a-zA-Z0-9_-]+\.aegis$/.test(filename) ||
+      !Array.isArray(previous) || previous.length !== 4 ||
+      !previous.every(x => x === null || typeof x === 'string')) throw new Error('ERR_STORE_DAMAGED');
+  const keys = transactionKeys(filename);
+  // Free space before restoring the original records.
+  for (const [i, key] of keys.entries()) {
+    if (previous[i] === null && localStorage.getItem(key) !== null) localStorage.removeItem(key);
+  }
+  for (const [i, key] of keys.entries()) {
+    if (previous[i] !== null && localStorage.getItem(key) !== previous[i]) localStorage.setItem(key, previous[i]);
+  }
+  localStorage.removeItem(JOURNAL_KEY);
+}
+
+function transactionKeys(filename: string) {
+  return [ACCOUNTS_FILE, filename].flatMap(name => [`aegis_fs_${name}`, `aegis_fs_${name}.bak`]);
+}
+
+async function commitAccountChange(accountId: string, accounts: LocalAccount[], vault: LocalVaultFile | null) {
+  const filename = vaultFilename(accountId);
+  const change = {
+    filename, accounts: JSON.stringify(accounts),
+    vault: vault ? JSON.stringify({ ...vault, updatedAt: Date.now() }) : null,
+    preserveIndex: recoveredFiles.has(ACCOUNTS_FILE),
+    preserveVault: recoveredFiles.has(filename),
+  };
+  if (isTauriRuntime()) {
+    const { invoke } = await import('@tauri-apps/api/core');
+    await invoke('commit_account_change', { change });
+  } else {
+    restoreInterruptedChange();
+    const keys = transactionKeys(filename);
+    const previous = keys.map(key => localStorage.getItem(key));
+    localStorage.setItem(JOURNAL_KEY, JSON.stringify({ filename, previous }));
+    try {
+      if (!change.preserveIndex && previous[0]) localStorage.setItem(keys[1], previous[0]);
+      localStorage.setItem(keys[0], change.accounts);
+      if (change.vault === null) {
+        localStorage.setItem(keys[1], change.accounts);
+        localStorage.removeItem(keys[3]);
+        localStorage.removeItem(keys[2]);
+      } else {
+        if (!change.preserveVault && previous[2]) localStorage.setItem(keys[3], previous[2]);
+        localStorage.setItem(keys[2], change.vault);
+      }
+      localStorage.removeItem(JOURNAL_KEY);
+    } catch (error) {
+      restoreInterruptedChange();
+      throw error;
+    }
+  }
+  recoveredFiles.delete(ACCOUNTS_FILE);
+  recoveredFiles.delete(filename);
+}
+
 async function saveRecoveryChange(vault: LocalVaultFile, recoveryKey: string) {
   const auth = await hashPassword(normalizeRecoveryKey(recoveryKey));
   const accounts = await readAccounts();
   if (!accounts.some(a => a.id === vault.accountId)) throw new Error('ERR_ACCOUNT_NOT_FOUND');
-  await writeAccounts(accounts.map(a => a.id === vault.accountId
+  await commitAccountChange(vault.accountId, accounts.map(a => a.id === vault.accountId
     ? { ...a, recoveryHash: auth.hash, recoverySalt: auth.salt }
-    : a));
-  try {
-    await writeVaultFile(vault.accountId, vault);
-  } catch (error) {
-    await writeAccounts(accounts);
-    throw error;
-  }
+    : a), vault);
 }
 
 export async function verifyOrInitMasterKey(
@@ -636,23 +691,7 @@ export async function deleteLocalAccount(
   if (!valid) throw new Error('ERR_WRONG_PROFILE_PASS');
 
   const remaining = accounts.filter((a) => a.id !== accountId);
-  await writeAccounts(remaining);
-
-  const filename = vaultFilename(accountId);
-  try {
-    if (isTauriRuntime()) {
-      const { invoke } = await import('@tauri-apps/api/core');
-      await invoke('delete_local_file', { filename });
-    } else {
-      localStorage.removeItem(`aegis_fs_${filename}.bak`);
-      localStorage.removeItem(`aegis_fs_${filename}`);
-    }
-  } catch (error) {
-    await writeAccounts(accounts);
-    throw error;
-  }
-
-  recoveredFiles.delete(filename);
+  await commitAccountChange(accountId, remaining, null);
   localStorage.removeItem(`aegis_local_backup_${accountId}`);
   localStorage.removeItem(`aegis_disk_backup_${accountId}`);
   localStorage.removeItem(SESSION_KEY);

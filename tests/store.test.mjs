@@ -126,3 +126,16 @@ test('import keeps only a normalized website host for matching', () => {
   assert.equal(credentialHost('Example'), undefined);
   assert.equal(credentialHost('Work Account'), undefined);
 });
+
+test('cold read rolls back interrupted account and vault changes together', async () => {
+  const account = { id: 'test', email: 'before@example.org' };
+  files.set('aegis_active_account_id', 'test');
+  files.set('aegis_fs_accounts.json', '[]');
+  files.set(file, 'invalid');
+  files.set('aegis_fs_transaction', JSON.stringify({
+    filename: 'vault_test.aegis', previous: [JSON.stringify([account]), null, JSON.stringify(vault), null]
+  }));
+  assert.deepEqual(await getActiveAccount(), account);
+  assert.deepEqual(await readVaultFile('test'), vault);
+  assert.equal(files.has('aegis_fs_transaction'), false);
+});
