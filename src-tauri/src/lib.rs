@@ -1,11 +1,18 @@
+#[cfg(desktop)]
 mod bridge;
+#[cfg(mobile)]
 mod device;
+#[cfg(desktop)]
 mod session;
 mod storage;
 
+#[cfg(desktop)]
 use bridge::{BridgeCard, BridgeEntry, BridgeInfo, BridgeState, SharedBridgeState, BRIDGE_PORT};
+#[cfg(desktop)]
 use std::sync::{Arc, Mutex};
-use tauri::{Manager, State};
+use tauri::Manager;
+#[cfg(desktop)]
+use tauri::State;
 
 fn sanitize_filename(filename: &str) -> Result<String, String> {
     std::path::Path::new(filename)
@@ -43,6 +50,7 @@ fn save_encrypted_backup(
     Ok(file_path.to_string_lossy().to_string())
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn get_bridge_info(
     session_id: String,
@@ -57,6 +65,7 @@ fn get_bridge_info(
     })
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn sync_bridge_vault(
     state: State<SharedBridgeState>,
@@ -78,6 +87,7 @@ fn sync_bridge_vault(
     Ok(())
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn confirm_bridge_save(state: State<SharedBridgeState>, request_id: String, saved: bool) {
     if let Ok(mut guard) = state.lock() {
@@ -87,6 +97,7 @@ fn confirm_bridge_save(state: State<SharedBridgeState>, request_id: String, save
     }
 }
 
+#[cfg(desktop)]
 #[tauri::command]
 fn clear_bridge_vault(session_id: String, state: State<SharedBridgeState>) -> Result<(), String> {
     let mut guard = state.lock().map_err(|_| "Bridge lock failed".to_string())?;
@@ -115,7 +126,7 @@ pub fn run() {
     {
         builder = builder.plugin(tauri_plugin_keystore::init());
     }
-    builder
+    let builder = builder
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             app.manage(storage::Store::open(app.path().app_data_dir()?)?);
@@ -137,20 +148,30 @@ pub fn run() {
                 bridge::start_bridge_server(handle, shared);
             }
             Ok(())
-        })
-        .invoke_handler(tauri::generate_handler![
-            session::heartbeat,
-            device::device_key,
-            storage::read_local_file,
-            storage::write_local_file,
-            storage::commit_account_change,
-            get_vault_data_dir,
-            save_encrypted_backup,
-            get_bridge_info,
-            sync_bridge_vault,
-            confirm_bridge_save,
-            clear_bridge_vault
-        ])
+        });
+    #[cfg(mobile)]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        device::device_key,
+        storage::read_local_file,
+        storage::write_local_file,
+        storage::commit_account_change,
+        get_vault_data_dir,
+        save_encrypted_backup
+    ]);
+    #[cfg(desktop)]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        session::heartbeat,
+        storage::read_local_file,
+        storage::write_local_file,
+        storage::commit_account_change,
+        get_vault_data_dir,
+        save_encrypted_backup,
+        get_bridge_info,
+        sync_bridge_vault,
+        confirm_bridge_save,
+        clear_bridge_vault
+    ]);
+    builder
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

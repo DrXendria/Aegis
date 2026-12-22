@@ -70,9 +70,4 @@ pub async fn device_key(
                 .map_err(|_| error),
         }
     }
-    #[cfg(desktop)]
-    {
-        let _ = (app, key, value);
-        Err(error)
-    }
 }

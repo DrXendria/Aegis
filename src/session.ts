@@ -1,5 +1,10 @@
 import { invoke } from '@tauri-apps/api/core';
 
+function isMobile() {
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
 export function expired(lastActivity: number, now: number, minutes: number) {
   return now < lastActivity || (minutes > 0 && now - lastActivity >= minutes * 60_000);
 }
@@ -8,7 +13,7 @@ export function expired(lastActivity: number, now: number, minutes: number) {
 export function watchSession(minutes: number, lock: () => void) {
   let lastActivity = Date.now();
   let lastTick = lastActivity;
-  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const mobile = isMobile();
   const check = () => {
     const now = Date.now();
     if (expired(lastActivity, now, minutes) || now - lastTick >= 20_000 || (mobile && document.hidden)) {
@@ -37,7 +42,7 @@ export function watchSession(minutes: number, lock: () => void) {
 type BridgeInfo = { port: number; token: string; sessionId: string };
 
 export function openSession(ready: (info: BridgeInfo) => void, lock: () => void) {
-  if (!('__TAURI_INTERNALS__' in window) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) return;
+  if (!('__TAURI_INTERNALS__' in window) || isMobile()) return;
   const sessionId = crypto.randomUUID();
   let closed = false;
   let timer: ReturnType<typeof setInterval> | undefined;
