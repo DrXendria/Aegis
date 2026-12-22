@@ -30,6 +30,7 @@ jobs:
       - name: Validate manifest and extension scripts
         id: validate
         run: |
+          node --test tests/extension.test.mjs
           node --check browser-extension/service-worker.js
           node --check browser-extension/content.js
           node --check browser-extension/popup/popup.js

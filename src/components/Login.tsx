@@ -61,6 +61,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
 
   const [isRegistering, setIsRegistering] = useState(false);
   const [email, setEmail] = useState('');
+  const [error, setError] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [showAuthPassword, setShowAuthPassword] = useState(false);
   const [activeAccount, setActiveAccount] = useState<LocalAccount | null>(null);
@@ -93,7 +94,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
         setEmail(account.email);
       }
     };
-    loadSession();
+    loadSession().catch(err => setError(getLocalizedStoreError(err, t, 'toast_vault_read_err')));
 
     const checkBio = async () => {
       try {
@@ -110,7 +111,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
       }
     };
     checkBio();
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const fetchName = async () => {
@@ -141,7 +142,6 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
   const [masterPassword, setMasterPassword] = useState('');
   const [showMasterPassword, setShowMasterPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
 
   const handleAccountAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -268,7 +268,7 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
       onUnlock(key, activeAccount);
       setIsLoading(false);
     } catch (err) {
-      setError(t("login_err_master_invalid"));
+      setError(getLocalizedStoreError(err, t, "login_err_master_invalid"));
       setIsLoading(false);
       tryHaptic(() => safeNotificationFeedback('error'));
     }

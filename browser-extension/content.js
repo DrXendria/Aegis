@@ -466,7 +466,7 @@
           password: payload.password,
         });
         if (res?.ok) {
-          saveBtn.textContent = res.queued ? 'Saved (Offline)' : 'Saved';
+          saveBtn.textContent = res.queued ? 'Waiting for sync' : 'Saved';
           setTimeout(remove, 900);
         } else {
           console.warn('[Aegis Vault] Save failed:', res);
@@ -492,7 +492,7 @@
           cvv: payload.cvv || '',
         });
         if (res?.ok) {
-          saveBtn.textContent = 'Card Saved';
+          saveBtn.textContent = res.queued ? 'Waiting for sync' : 'Card Saved';
           if (!payload.detectedSub) setTimeout(remove, 900);
         } else {
           saveBtn.textContent = res?.status === 423 ? 'Unlock Aegis first' : 'Failed';
@@ -535,7 +535,7 @@
             renewalDate: nextMonthIsoDate(),
             paymentMethod: last4 ? `Card •••• ${last4}` : '',
           });
-          subBtn.textContent = res?.ok ? 'Sub Saved' : 'Failed';
+          subBtn.textContent = res?.queued ? 'Waiting for sync' : res?.ok ? 'Sub Saved' : 'Failed';
         });
         actionsEl.insertBefore(subBtn, saveBtn);
       }

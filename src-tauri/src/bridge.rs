@@ -11,6 +11,7 @@ pub const BRIDGE_PORT: u16 = 41937;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct BridgeEntry {
+    pub host: Option<String>,
     pub id: String,
     pub title: String,
     pub username: String,
@@ -29,6 +30,7 @@ pub struct BridgeCard {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SaveCredentialPayload {
+    pub operation_id: Option<String>,
     pub title: String,
     pub username: String,
     pub password: String,
@@ -36,6 +38,7 @@ pub struct SaveCredentialPayload {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SaveCardPayload {
+    pub operation_id: Option<String>,
     pub title: String,
     pub number: String,
     pub expiry: String,
@@ -44,6 +47,7 @@ pub struct SaveCardPayload {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SaveSubscriptionPayload {
+    pub operation_id: Option<String>,
     pub title: String,
     pub cost: String,
     pub currency: String,
@@ -60,6 +64,8 @@ pub struct BridgeInfo {
 pub struct BridgeState {
     pub token: String,
     pub unlocked: bool,
+    pub account_id: String,
+    pub pending: std::collections::HashMap<String, std::sync::mpsc::Sender<bool>>,
     pub entries: Vec<BridgeEntry>,
     pub cards: Vec<BridgeCard>,
 }
@@ -167,27 +173,23 @@ fn extract_query_param(target: &str, key: &str) -> String {
     String::new()
 }
 
-fn domain_matches(entry_title: &str, host: &str) -> bool {
-    let host_clean = host.trim().to_lowercase();
-    let host_clean = host_clean.strip_prefix("www.").unwrap_or(&host_clean);
-    if host_clean.is_empty() {
-        return false;
-    }
+fn domain_matches(entry_host: Option<&str>, host: &str) -> bool {
+    let host = host.trim().trim_end_matches('.').to_ascii_lowercase();
+    let host = host.strip_prefix("www.").unwrap_or(&host);
+    !host.is_empty() && entry_host == Some(host)
+}
 
-    let title_lower = entry_title.to_lowercase();
-    if title_lower.contains(host_clean) || (host_clean.contains(&title_lower) && title_lower.len() >= 3)
-    {
-        return true;
-    }
+#[cfg(test)]
+mod tests {
+    use super::domain_matches;
 
-    let parts: Vec<&str> = host_clean.split('.').collect();
-    if parts.len() >= 2 {
-        let stem = parts[parts.len() - 2];
-        if stem.len() >= 3 && title_lower.contains(stem) {
-            return true;
-        }
+    #[test]
+    fn suggestions_require_the_saved_host() {
+        assert!(domain_matches(Some("example.org"), "WWW.Example.org."));
+        assert!(!domain_matches(Some("example.org"), "shop.example.org"));
+        assert!(!domain_matches(Some("example.org"), "example.net"));
+        assert!(!domain_matches(None, "example.org"));
     }
-    false
 }
 
 fn write_json(stream: &mut TcpStream, status: &str, origin: Option<&str>, body: &str) {
@@ -254,6 +256,36 @@ fn read_http_request(stream: &mut TcpStream) -> Option<String> {
     Some(String::from_utf8_lossy(&raw).to_string())
 }
 
+fn save_and_reply(
+    app: &AppHandle, state: &SharedBridgeState, stream: &mut TcpStream,
+    origin: Option<&str>, event: &str, payload: impl Serialize, account: &str,
+) {
+    let request_id = generate_token();
+    let (tx, rx) = std::sync::mpsc::channel();
+    if let Ok(mut guard) = state.lock() {
+        if !guard.unlocked || guard.account_id != account {
+            write_json(stream, "409 Conflict", origin, r#"{"error":"Vault changed"}"#);
+            return;
+        }
+        guard.pending.insert(request_id.clone(), tx);
+    } else {
+        return;
+    }
+    let message = serde_json::json!({
+        "requestId": request_id, "accountId": account, "data": payload
+    });
+    let saved = app.emit(event, message).is_ok()
+        && rx.recv_timeout(std::time::Duration::from_secs(15)) == Ok(true);
+    if let Ok(mut guard) = state.lock() {
+        guard.pending.remove(&request_id);
+    }
+    if saved {
+        write_json(stream, "200 OK", origin, r#"{"ok":true,"committed":true}"#);
+    } else {
+        write_json(stream, "503 Service Unavailable", origin, r#"{"error":"Save not confirmed"}"#);
+    }
+}
+
 fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle) {
     let Some(req_str) = read_http_request(&mut stream) else {
         return;
@@ -299,10 +331,14 @@ fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle
     }
 
     if method == "GET" && path == "/health" {
-        let unlocked = state.lock().map(|s| s.unlocked).unwrap_or(false);
+        let (unlocked, account) = state.lock().map(|s| {
+            let paired = provided_token.as_deref() == Some(s.token.as_str());
+            (s.unlocked, (paired && s.unlocked).then(|| s.account_id.clone()))
+        }).unwrap_or_default();
         let body = serde_json::json!({
             "ok": true,
             "unlocked": unlocked,
+            "accountId": account,
             "version": env!("CARGO_PKG_VERSION")
         })
         .to_string();
@@ -325,18 +361,29 @@ fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle
         return;
     }
 
+    let account = guard.account_id.clone();
+    if method == "POST" {
+        if let Ok(body) = serde_json::from_str::<serde_json::Value>(body_part.trim()) {
+            if body.get("accountId").is_some_and(|id| id != &account) {
+                write_json(&mut stream, "409 Conflict", origin.as_deref(), r#"{"error":"Vault changed"}"#);
+                return;
+            }
+        }
+    }
+
     match (method, path) {
         ("GET", "/match") => {
             let host = extract_query_param(target, "host");
             let matches: Vec<&BridgeEntry> = guard
                 .entries
                 .iter()
-                .filter(|e| domain_matches(&e.title, &host))
+                .filter(|e| domain_matches(e.host.as_deref(), &host))
                 .collect();
             let body = serde_json::json!({
                 "ok": true,
                 "host": host,
                 "total": guard.entries.len(),
+                "accountId": account,
                 "entries": matches
             })
             .to_string();
@@ -346,6 +393,7 @@ fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle
             let q = extract_query_param(target, "q").to_lowercase();
             let iter = guard.entries.iter().filter(|e| {
                 q.is_empty()
+                    || e.host.as_deref().is_some_and(|h| h.contains(&q))
                     || e.title.to_lowercase().contains(&q)
                     || e.username.to_lowercase().contains(&q)
             });
@@ -356,6 +404,7 @@ fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle
             };
             let body = serde_json::json!({
                 "ok": true,
+                "accountId": account,
                 "entries": matches
             })
             .to_string();
@@ -364,6 +413,7 @@ fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle
         ("GET", "/cards") => {
             let body = serde_json::json!({
                 "ok": true,
+                "accountId": account,
                 "cards": guard.cards
             })
             .to_string();
@@ -373,8 +423,7 @@ fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle
             drop(guard);
             match serde_json::from_str::<SaveCredentialPayload>(body_part.trim()) {
                 Ok(payload) if !payload.title.trim().is_empty() && !payload.password.is_empty() => {
-                    let _ = app.emit("bridge-save-credential", payload);
-                    write_json(&mut stream, "200 OK", origin.as_deref(), r#"{"ok":true}"#);
+                    save_and_reply(&app, &state, &mut stream, origin.as_deref(), "bridge-save-credential", payload, &account);
                 }
                 _ => {
                     write_json(&mut stream, "400 Bad Request", origin.as_deref(), r#"{"error":"Invalid credential payload"}"#);
@@ -385,8 +434,7 @@ fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle
             drop(guard);
             match serde_json::from_str::<SaveCardPayload>(body_part.trim()) {
                 Ok(payload) if !payload.number.trim().is_empty() => {
-                    let _ = app.emit("bridge-save-card", payload);
-                    write_json(&mut stream, "200 OK", origin.as_deref(), r#"{"ok":true}"#);
+                    save_and_reply(&app, &state, &mut stream, origin.as_deref(), "bridge-save-card", payload, &account);
                 }
                 _ => {
                     write_json(&mut stream, "400 Bad Request", origin.as_deref(), r#"{"error":"Invalid card payload"}"#);
@@ -397,8 +445,7 @@ fn handle_client(mut stream: TcpStream, state: SharedBridgeState, app: AppHandle
             drop(guard);
             match serde_json::from_str::<SaveSubscriptionPayload>(body_part.trim()) {
                 Ok(payload) if !payload.title.trim().is_empty() && !payload.cost.trim().is_empty() => {
-                    let _ = app.emit("bridge-save-subscription", payload);
-                    write_json(&mut stream, "200 OK", origin.as_deref(), r#"{"ok":true}"#);
+                    save_and_reply(&app, &state, &mut stream, origin.as_deref(), "bridge-save-subscription", payload, &account);
                 }
                 _ => {
                     write_json(&mut stream, "400 Bad Request", origin.as_deref(), r#"{"error":"Invalid subscription payload"}"#);

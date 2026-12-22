@@ -49,10 +49,12 @@ export interface LocalVaultFile {
   autoLockMinutes?: number;
   customCategories: CustomCategory[];
   entries: Record<string, EncryptedEntryDoc>;
+  recentOperations?: string[];
   updatedAt: number;
 }
 
 const ERROR_CODE_TO_I18N: Record<string, string> = {
+  ERR_STORE_DAMAGED: 'toast_vault_read_err',
   ERR_INVALID_EMAIL: 'err_invalid_email',
   ERR_PASS_SHORT: 'err_pass_short',
   ERR_EMAIL_EXISTS: 'err_email_exists',
@@ -88,27 +90,27 @@ const isTauriRuntime = () =>
 
 async function readLocalText(filename: string): Promise<string | null> {
   if (isTauriRuntime()) {
-    try {
-      const { invoke } = await import('@tauri-apps/api/core');
-      return await invoke<string | null>('read_local_file', { filename });
-    } catch (e) {
-      console.error(`Tauri read_local_file failed (${filename}):`, e);
-    }
+    const { invoke } = await import('@tauri-apps/api/core');
+    return invoke<string | null>('read_local_file', { filename });
   }
   return localStorage.getItem(`aegis_fs_${filename}`);
 }
 
+const recoveredFiles = new Set<string>();
+
 async function writeLocalText(filename: string, content: string): Promise<void> {
   if (isTauriRuntime()) {
     const { invoke } = await import('@tauri-apps/api/core');
-    await invoke<string>('write_local_file', { filename, content });
+    await invoke<string>('write_local_file', { filename, content, preserveBackup: recoveredFiles.has(filename) });
+    recoveredFiles.delete(filename);
     return;
   }
   const existing = localStorage.getItem(`aegis_fs_${filename}`);
-  if (existing) {
+  if (existing && !recoveredFiles.has(filename)) {
     localStorage.setItem(`aegis_fs_${filename}.bak`, existing);
   }
   localStorage.setItem(`aegis_fs_${filename}`, content);
+  recoveredFiles.delete(filename);
 }
 
 export async function getVaultStorageDir(): Promise<string | null> {
@@ -122,23 +124,31 @@ export async function getVaultStorageDir(): Promise<string | null> {
 }
 
 async function readAccounts(): Promise<LocalAccount[]> {
-  const raw = await readLocalText(ACCOUNTS_FILE);
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    const bak = await readLocalText(`${ACCOUNTS_FILE}.bak`);
-    if (bak) {
-      try {
-        const parsed = JSON.parse(bak);
-        return Array.isArray(parsed) ? parsed : [];
-      } catch {
-        return [];
+  return await readValidatedFile<LocalAccount[]>(ACCOUNTS_FILE, value =>
+    Array.isArray(value) && value.every(a => a && typeof a.id === 'string' && typeof a.email === 'string')
+  ) ?? [];
+}
+
+async function readValidatedFile<T>(filename: string, valid: (value: any) => boolean): Promise<T | null> {
+  const primary = await readLocalText(filename);
+  let found = false;
+  for (const name of [filename, filename + '.bak']) {
+    const raw = name === filename ? primary : await readLocalText(name);
+    if (raw === null) continue;
+    found = true;
+    try {
+      const value = JSON.parse(raw);
+      if (valid(value)) {
+        if (name !== filename) recoveredFiles.add(filename);
+        else recoveredFiles.delete(filename);
+        return value;
       }
+    } catch {
+      // Only malformed data can fall back to the previous version.
     }
-    return [];
   }
+  if (found) throw new Error('ERR_STORE_DAMAGED');
+  return null;
 }
 
 async function writeAccounts(accounts: LocalAccount[]): Promise<void> {
@@ -225,25 +235,32 @@ export async function updateLocalAccountMeta(
 }
 
 export async function readVaultFile(accountId: string): Promise<LocalVaultFile | null> {
-  const filename = vaultFilename(accountId);
-  const raw = await readLocalText(filename);
-  if (raw) {
-    try {
-      return JSON.parse(raw) as LocalVaultFile;
-    } catch (e) {
-      console.error('Primary vault file corrupted, trying .bak:', e);
-    }
-  }
+  return readValidatedFile<LocalVaultFile>(vaultFilename(accountId), v =>
+    v?.format === 'aegis-local-v2' && v.accountId === accountId &&
+    typeof v.keyCheck?.ciphertext === 'string' && v.keyCheck.ciphertext.length > 0 &&
+    typeof v.keyCheck.iv === 'string' && v.keyCheck.iv.length > 0 &&
+    (v.recentOperations === undefined || (Array.isArray(v.recentOperations) &&
+      v.recentOperations.every((id: unknown) => typeof id === 'string'))) &&
+    v.entries && typeof v.entries === 'object' && !Array.isArray(v.entries) &&
+    Object.values<EncryptedEntryDoc>(v.entries).every(doc =>
+      typeof doc?.ciphertext === 'string' && doc.ciphertext.length > 0 &&
+      typeof doc.iv === 'string' && doc.iv.length > 0)
+  );
+}
 
-  const bak = await readLocalText(`${filename}.bak`);
-  if (bak) {
-    try {
-      return JSON.parse(bak) as LocalVaultFile;
-    } catch (e) {
-      console.error('Backup vault file also unreadable:', e);
-    }
-  }
-  return null;
+// Persist receipts together with the entry. A retry after a lost reply must
+// not overwrite a later edit or recreate an entry the user has deleted.
+export function applyEntryWrite(
+  vault: LocalVaultFile, id: string, doc: EncryptedEntryDoc, operationId?: string
+): LocalVaultFile | null {
+  const receipts = vault.recentOperations ?? [];
+  if (operationId && receipts.includes(operationId)) return null;
+  return {
+    ...vault,
+    entries: { ...vault.entries, [id]: doc },
+    ...(operationId ? { recentOperations: [...receipts.slice(-255), operationId] } : {}),
+    updatedAt: Date.now(),
+  };
 }
 
 export async function writeVaultFile(
@@ -261,12 +278,29 @@ export async function writeVaultFile(
   await writeLocalText(filename, JSON.stringify(payload, null, 2));
 }
 
+// Roll back the account index if the second write fails.
+async function saveRecoveryChange(vault: LocalVaultFile, recoveryKey: string) {
+  const auth = await hashPassword(normalizeRecoveryKey(recoveryKey));
+  const accounts = await readAccounts();
+  if (!accounts.some(a => a.id === vault.accountId)) throw new Error('ERR_ACCOUNT_NOT_FOUND');
+  await writeAccounts(accounts.map(a => a.id === vault.accountId
+    ? { ...a, recoveryHash: auth.hash, recoverySalt: auth.salt }
+    : a));
+  try {
+    await writeVaultFile(vault.accountId, vault);
+  } catch (error) {
+    await writeAccounts(accounts);
+    throw error;
+  }
+}
+
 export async function verifyOrInitMasterKey(
   account: LocalAccount,
   cryptoKey: CryptoKey,
   masterPasswordForInit?: string
 ): Promise<{ valid: boolean; recoveryKey?: string }> {
   const existing = await readVaultFile(account.id);
+  if (!existing && account.recoveryHash) throw new Error('ERR_VAULT_NOT_FOUND');
   if (existing && existing.keyCheck) {
     try {
       const check = await decryptData(
@@ -277,30 +311,21 @@ export async function verifyOrInitMasterKey(
       if (check !== KEY_CHECK_SENTINEL) {
         return { valid: false };
       }
-      // Seamlessly upgrade older vaults that don't have a Recovery Key yet
-      if (!existing.recovery && masterPasswordForInit) {
-        const recoveryKey = generateRecoveryKey();
-        const salt = deriveSaltForAccountId(account.id);
-        const extractableKey = await deriveKeyFromMasterPassword(masterPasswordForInit, salt, true);
-        const wrapped = await wrapVaultKeyWithRecoveryKey(extractableKey, recoveryKey);
-        const recovery: VaultRecoveryBlock = { ...wrapped, createdAt: Date.now() };
-
-        const recAuth = await hashPassword(normalizeRecoveryKey(recoveryKey));
-        const accounts = await readAccounts();
-        await writeAccounts(
-          accounts.map((a) =>
-            a.id === account.id
-              ? { ...a, recoveryHash: recAuth.hash, recoverySalt: recAuth.salt }
-              : a
-          )
-        );
-        await writeVaultFile(account.id, { ...existing, recovery });
-        return { valid: true, recoveryKey };
-      }
-      return { valid: true };
     } catch {
       return { valid: false };
     }
+    // Seamlessly upgrade older vaults that don't have a Recovery Key yet
+    if (!existing.recovery && masterPasswordForInit) {
+      const recoveryKey = generateRecoveryKey();
+      const salt = deriveSaltForAccountId(account.id);
+      const extractableKey = await deriveKeyFromMasterPassword(masterPasswordForInit, salt, true);
+      const wrapped = await wrapVaultKeyWithRecoveryKey(extractableKey, recoveryKey);
+      const recovery: VaultRecoveryBlock = { ...wrapped, createdAt: Date.now() };
+
+      await saveRecoveryChange({ ...existing, recovery }, recoveryKey);
+      return { valid: true, recoveryKey };
+    }
+    return { valid: true };
   }
 
   // First unlock for this local account: initialize vault + 120-bit Recovery Key
@@ -314,15 +339,6 @@ export async function verifyOrInitMasterKey(
     const extractableKey = await deriveKeyFromMasterPassword(masterPasswordForInit, salt, true);
     const wrapped = await wrapVaultKeyWithRecoveryKey(extractableKey, recoveryKey);
     recovery = { ...wrapped, createdAt: Date.now() };
-
-    const recAuth = await hashPassword(normalizeRecoveryKey(recoveryKey));
-    const accounts = await readAccounts();
-    const updatedAccounts = accounts.map((a) =>
-      a.id === account.id
-        ? { ...a, recoveryHash: recAuth.hash, recoverySalt: recAuth.salt }
-        : a
-    );
-    await writeAccounts(updatedAccounts);
   }
 
   const initialVault: LocalVaultFile = existing
@@ -341,7 +357,8 @@ export async function verifyOrInitMasterKey(
         updatedAt: Date.now(),
       };
 
-  await writeVaultFile(account.id, initialVault);
+  if (recoveryKey) await saveRecoveryChange(initialVault, recoveryKey);
+  else await writeVaultFile(account.id, initialVault);
   return { valid: true, recoveryKey };
 }
 
@@ -513,7 +530,7 @@ export async function changeLocalAccountPassword(
 export async function regenerateRecoveryKeyForVault(
   accountId: string,
   currentVaultPassword: string
-): Promise<string> {
+): Promise<{ recoveryKey: string; updatedVault: LocalVaultFile }> {
   const vault = await readVaultFile(accountId);
   if (!vault) throw new Error('ERR_VAULT_NOT_FOUND');
 
@@ -535,17 +552,9 @@ export async function regenerateRecoveryKeyForVault(
   const wrapped = await wrapVaultKeyWithRecoveryKey(currentKey, recoveryKey);
   const recovery: VaultRecoveryBlock = { ...wrapped, createdAt: Date.now() };
 
-  const recAuth = await hashPassword(normalizeRecoveryKey(recoveryKey));
-  const accounts = await readAccounts();
-  await writeAccounts(
-    accounts.map((a) =>
-      a.id === accountId
-        ? { ...a, recoveryHash: recAuth.hash, recoverySalt: recAuth.salt }
-        : a
-    )
-  );
-  await writeVaultFile(accountId, { ...vault, recovery });
-  return recoveryKey;
+  const updatedVault = { ...vault, recovery };
+  await saveRecoveryChange(updatedVault, recoveryKey);
+  return { recoveryKey, updatedVault };
 }
 
 export async function changeLocalMasterPassword(
@@ -603,16 +612,6 @@ export async function changeLocalMasterPassword(
   const newKeyCheck = await encryptData(KEY_CHECK_SENTINEL, newKey);
   const newRecoveryKey = generateRecoveryKey();
   const newWrapped = await wrapVaultKeyWithRecoveryKey(newKeyExtractable, newRecoveryKey);
-  const recAuth = await hashPassword(normalizeRecoveryKey(newRecoveryKey));
-  const accounts = await readAccounts();
-  await writeAccounts(
-    accounts.map((a) =>
-      a.id === accountId
-        ? { ...a, recoveryHash: recAuth.hash, recoverySalt: recAuth.salt }
-        : a
-    )
-  );
-
   const updatedVault: LocalVaultFile = {
     ...vault,
     keyCheck: newKeyCheck,
@@ -621,7 +620,7 @@ export async function changeLocalMasterPassword(
     updatedAt: Date.now(),
   };
 
-  await writeVaultFile(accountId, updatedVault);
+  await saveRecoveryChange(updatedVault, newRecoveryKey);
   return { newKey, updatedVault, newRecoveryKey };
 }
 
@@ -640,18 +639,22 @@ export async function deleteLocalAccount(
   await writeAccounts(remaining);
 
   const filename = vaultFilename(accountId);
-  if (isTauriRuntime()) {
-    try {
+  try {
+    if (isTauriRuntime()) {
       const { invoke } = await import('@tauri-apps/api/core');
       await invoke('delete_local_file', { filename });
-    } catch (e) {
-      console.error('Failed to delete vault file:', e);
+    } else {
+      localStorage.removeItem(`aegis_fs_${filename}.bak`);
+      localStorage.removeItem(`aegis_fs_${filename}`);
     }
-  } else {
-    localStorage.removeItem(`aegis_fs_${filename}`);
-    localStorage.removeItem(`aegis_fs_${filename}.bak`);
+  } catch (error) {
+    await writeAccounts(accounts);
+    throw error;
   }
 
+  recoveredFiles.delete(filename);
+  localStorage.removeItem(`aegis_local_backup_${accountId}`);
+  localStorage.removeItem(`aegis_disk_backup_${accountId}`);
   localStorage.removeItem(SESSION_KEY);
   localStorage.removeItem('aegis_master');
 }

@@ -117,11 +117,15 @@ function renderEntries(entries, emptyMessage) {
     fillBtn.addEventListener('click', async () => {
       if (!currentTab?.id) return;
       try {
-        await chrome.tabs.sendMessage(currentTab.id, {
+        const result = await chrome.tabs.sendMessage(currentTab.id, {
           type: 'AEGIS_FILL',
           username: entry.username,
           password: entry.password,
         });
+        if (!result?.ok) {
+          fillBtn.textContent = 'No matching field';
+          return;
+        }
         fillBtn.textContent = 'Filled';
         setTimeout(() => window.close(), 350);
       } catch {
@@ -189,7 +193,11 @@ function renderCards(cards) {
     fillBtn.addEventListener('click', async () => {
       if (!currentTab?.id) return;
       try {
-        await chrome.tabs.sendMessage(currentTab.id, { type: 'AEGIS_FILL_CARD', card: c });
+        const result = await chrome.tabs.sendMessage(currentTab.id, { type: 'AEGIS_FILL_CARD', card: c });
+        if (!result?.ok) {
+          fillBtn.textContent = 'No matching field';
+          return;
+        }
         fillBtn.textContent = 'Filled';
         setTimeout(() => window.close(), 350);
       } catch {
@@ -352,6 +360,7 @@ async function init() {
   }
 
   await loadMatchingEntries();
+  if (health.pendingSyncCount) setPill(`${health.pendingSyncCount} pending sync`, 'pill-warn');
 }
 
 tabLogins.addEventListener('click', () => switchTab('logins'));
@@ -378,7 +387,7 @@ viewSub.addEventListener('submit', async (e) => {
   });
   subSaveBtn.disabled = false;
   subSaveBtn.textContent = 'Save to Aegis Subscriptions';
-  subMsg.textContent = res?.ok ? 'Saved to Aegis Subscriptions!' : 'Could not save subscription.';
+  subMsg.textContent = res?.queued ? 'Waiting for desktop sync' : res?.ok ? 'Saved to Aegis Subscriptions!' : 'Could not save subscription.';
   subMsg.classList.remove('hidden');
 });
 
@@ -490,6 +499,7 @@ addLoginForm.addEventListener('submit', async (e) => {
   if (res?.ok) {
     addLoginForm.classList.add('hidden');
     await loadMatchingEntries();
+    if (res.queued) setPill('Waiting for sync', 'pill-warn');
   } else {
     addLoginMsg.textContent = res?.status === 423 ? 'Unlock Aegis Desktop first.' : 'Could not save login.';
     addLoginMsg.classList.remove('hidden');

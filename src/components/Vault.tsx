@@ -1,3 +1,4 @@
+import { credentialHost, parseCsvRows } from '../credentialData';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { 
@@ -32,6 +33,7 @@ const safeImpactFeedback = async (style: string) => {
 
 import {
   changeLocalAccountEmail,
+  applyEntryWrite,
   changeLocalAccountPassword,
   changeLocalMasterPassword,
   deleteLocalAccount,
@@ -77,7 +79,8 @@ interface PasswordEntry {
   id: string;
   type: 'password' | 'subscription' | 'credit_card' | 'secure_note';
   title: string;
-  username: string; 
+  username: string;
+  siteHost?: string;
   encryptedPassword: { ciphertext: string, iv: string };
   plaintextPassword?: string; 
   isFavorite?: boolean;
@@ -98,7 +101,7 @@ interface LocalEncryptedBackup {
 
 const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onAccountUpdate, onMasterKeyChange }) => {
   const { t, i18n } = useTranslation();
-  const [entries, setEntries] = useState<PasswordEntry[]>([]);
+  const [entries, renderEntries] = useState<PasswordEntry[]>([]);
   const [customCategories, setCustomCategories] = useState<CustomCategory[]>([]);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
   const [newCategory, setNewCategory] = useState<string>('social');
@@ -201,9 +204,11 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   const [vaultDirPath, setVaultDirPath] = useState<string | null>(null);
   const vaultFileRef = useRef<LocalVaultFile | null>(null);
   const entriesRef = useRef<PasswordEntry[]>([]);
-  useEffect(() => {
-    entriesRef.current = entries;
-  }, [entries]);
+  // The next queued write can start before React renders the preceding one.
+  const setEntries = (next: PasswordEntry[] | ((prev: PasswordEntry[]) => PasswordEntry[])) => {
+    entriesRef.current = typeof next === 'function' ? next(entriesRef.current) : next;
+    renderEntries(entriesRef.current);
+  };
 
   const localBackupKey = `aegis_local_backup_${userId}`;
   const diskBackupKey = `aegis_disk_backup_${userId}`;
@@ -289,17 +294,8 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     getVaultStorageDir().then(setVaultDirPath).catch(() => {});
 
     try {
-      const vaultFile = await readVaultFile(userId);
-      const effectiveVault: LocalVaultFile = vaultFile || {
-        appName: 'Aegis Vault',
-        format: 'aegis-local-v2',
-        accountId: userId,
-        userName: userEmail.split('@')[0],
-        baseCurrency: 'TRY',
-        customCategories: [],
-        entries: {},
-        updatedAt: Date.now()
-      };
+      const effectiveVault = await readVaultFile(userId);
+      if (!effectiveVault) throw new Error(t('toast_vault_read_err'));
 
       vaultFileRef.current = effectiveVault;
       setUserName(effectiveVault.userName || '');
@@ -344,7 +340,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     } catch (err: any) {
       console.error("Failed to load local vault", err);
       setIsVaultLoaded(false);
-      setVaultLoadError(err?.message || t('toast_vault_read_err'));
+      setVaultLoadError(getLocalizedStoreError(err, t, 'toast_vault_read_err'));
     } finally {
       setIsVaultLoading(false);
     }
@@ -385,6 +381,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 return {
                   id: e.id,
                   title: e.title,
+                  host: e.siteHost || credentialHost(e.title),
                   username: e.username || '',
                   password,
                   category: e.category || null,
@@ -424,7 +421,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
         ).filter((item): item is NonNullable<typeof item> => item !== null);
 
         if (!cancelled) {
-          await invoke('sync_bridge_vault', { entries: bridgeEntries, cards: bridgeCards });
+          await invoke('sync_bridge_vault', { accountId: userId, entries: bridgeEntries, cards: bridgeCards });
         }
       } catch (err) {
         console.warn('[Aegis Bridge] sync skipped:', err);
@@ -546,147 +543,29 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     }
   };
 
-  // Listen for Auto-Save (password, card, subscription) and tray lock events once vault is loaded
-  useEffect(() => {
-    if (!isVaultLoaded) return;
-    const unlisteners: Array<() => void> = [];
-    (async () => {
-      try {
-        const { listen } = await import('@tauri-apps/api/event');
-
-        unlisteners.push(
-          await listen('tray-lock-vault', () => {
-            onLock();
-          })
-        );
-
-        unlisteners.push(
-          await listen<{ title: string; username: string; password: string }>(
-            'bridge-save-credential',
-            async (event) => {
-              const payload = event.payload;
-              if (!payload?.title || !payload?.password || !vaultFileRef.current) return;
-              try {
-                const normTitle = payload.title.trim().toLowerCase();
-                const normUser = (payload.username || '').trim().toLowerCase();
-                const existingMatch = entriesRef.current.find(
-                  (e) =>
-                    e.type === 'password' &&
-                    e.title.trim().toLowerCase() === normTitle &&
-                    (e.username || '').trim().toLowerCase() === normUser
-                );
-                const encryptedPassword = await encryptData(payload.password, cryptoKey);
-                const newEntry: PasswordEntry = existingMatch
-                  ? {
-                      ...existingMatch,
-                      encryptedPassword,
-                      plaintextPassword: undefined,
-                      lastModified: Date.now(),
-                    }
-                  : {
-                      id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-                      type: 'password',
-                      title: payload.title.trim(),
-                      username: (payload.username || '').trim(),
-                      encryptedPassword,
-                      isFavorite: false,
-                      category: inferCategoryFromSite(payload.title, 'other'),
-                      lastModified: Date.now(),
-                    };
-                await saveSingleEntry(newEntry);
-              } catch (err) {
-                console.error('Failed to auto-save credential from browser extension:', err);
-              }
-            }
-          )
-        );
-
-        unlisteners.push(
-          await listen<{ title: string; number: string; expiry: string; cvv: string }>(
-            'bridge-save-card',
-            async (event) => {
-              const payload = event.payload;
-              if (!payload?.number || !vaultFileRef.current) return;
-              try {
-                const cardJson = JSON.stringify({
-                  number: payload.number.trim(),
-                  expiry: (payload.expiry || '').trim(),
-                  cvv: (payload.cvv || '').trim(),
-                });
-                const encryptedPassword = await encryptData(cardJson, cryptoKey);
-                const last4 = payload.number.replace(/\D/g, '').slice(-4);
-                const newEntry: PasswordEntry = {
-                  id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-                  type: 'credit_card',
-                  title: (payload.title || (last4 ? `Card •••• ${last4}` : 'Credit Card')).trim(),
-                  username: last4 ? `•••• ${last4}` : '',
-                  encryptedPassword,
-                  isFavorite: false,
-                  category: 'work',
-                  lastModified: Date.now(),
-                };
-                await saveSingleEntry(newEntry);
-              } catch (err) {
-                console.error('Failed to auto-save card from browser extension:', err);
-              }
-            }
-          )
-        );
-
-        unlisteners.push(
-          await listen<{
-            title: string;
-            cost: string;
-            currency: string;
-            renewal_date?: string | null;
-            payment_method?: string | null;
-          }>('bridge-save-subscription', async (event) => {
-            const payload = event.payload;
-            if (!payload?.title || !payload?.cost || !vaultFileRef.current) return;
-            try {
-              const encryptedPassword = await encryptData(payload.cost.trim(), cryptoKey);
-              const newEntry: PasswordEntry = {
-                id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-                type: 'subscription',
-                title: payload.title.trim(),
-                username: '',
-                encryptedPassword,
-                cost: payload.cost.trim(),
-                currency: (payload.currency || getDefaultCurrencyForLang(i18n.language)).toUpperCase(),
-                renewalDate: payload.renewal_date || '',
-                paymentMethod: payload.payment_method || '',
-                isFavorite: false,
-                category: inferCategoryFromSite(payload.title, 'entertainment'),
-                lastModified: Date.now(),
-              };
-              await saveSingleEntry(newEntry);
-            } catch (err) {
-              console.error('Failed to auto-save subscription from browser extension:', err);
-            }
-          })
-        );
-      } catch {
-        // Running outside Tauri desktop runtime
-      }
-    })();
-
-    return () => {
-      for (const fn of unlisteners) fn();
-    };
-  }, [cryptoKey, userId, isVaultLoaded]);
+  const writingKey = useRef<CryptoKey | null>(cryptoKey);
+  const pendingWrites = useRef(Promise.resolve());
+  const serializeWrite = <T,>(operation: () => Promise<T>) => {
+    const result = pendingWrites.current.then(() => {
+      if (cryptoKey !== writingKey.current) throw new Error('Vault session changed');
+      return operation();
+    });
+    pendingWrites.current = result.then(() => undefined, () => undefined);
+    return result;
+  };
 
   const persistVaultFile = async (nextVault: LocalVaultFile) => {
     await writeVaultFile(userId, nextVault);
     vaultFileRef.current = nextVault;
   };
 
-  const saveVaultPatch = async (patch: {
+  const saveVaultPatch = (patch: {
     userName?: string;
     baseCurrency?: string;
     language?: string;
     autoLockMinutes?: number;
     customCategories?: CustomCategory[];
-  }) => {
+  }) => serializeWrite(async () => {
     if (!isVaultLoaded || !vaultFileRef.current) {
       alert(t('toast_vault_not_loaded'));
       return;
@@ -698,6 +577,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       const nextVault: LocalVaultFile = {
         ...vaultFileRef.current,
         ...(patch.userName !== undefined ? { userName: patch.userName } : {}),
+        ...(patch.autoLockMinutes !== undefined ? { autoLockMinutes: patch.autoLockMinutes } : {}),
         ...(patch.baseCurrency !== undefined ? { baseCurrency: patch.baseCurrency } : {}),
         ...(patch.language !== undefined ? { language: patch.language } : {}),
         ...(patch.customCategories !== undefined ? { customCategories: patch.customCategories } : {}),
@@ -714,31 +594,25 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       console.error("Failed to save vault settings", err);
       alert("Hata (Kaydedilemedi): " + err.message);
     }
-  };
+  });
 
-  const saveSingleEntry = async (entry: PasswordEntry) => {
+  const commitEntry = async (entry: PasswordEntry, operationId?: string) => {
     if (!isVaultLoaded || !vaultFileRef.current) {
       alert(t('toast_vault_not_loaded'));
       return false;
     }
     try {
       const encryptedDoc = await encryptEntryForCloud(entry);
-      const nextEntriesMap: Record<string, EncryptedEntryDoc> = {
-        ...(vaultFileRef.current.entries || {}),
-        [entry.id]: encryptedDoc
-      };
-      await persistVaultFile({
-        ...vaultFileRef.current,
-        entries: nextEntriesMap,
-        updatedAt: Date.now()
-      });
+      const next = applyEntryWrite(vaultFileRef.current, entry.id, encryptedDoc, operationId);
+      if (!next) return true;
+      await persistVaultFile(next);
 
       setEntries(prev => {
         const exists = prev.some(e => e.id === entry.id);
         return exists ? prev.map(e => (e.id === entry.id ? entry : e)) : [...prev, entry];
       });
 
-      writeLocalBackup(nextEntriesMap);
+      writeLocalBackup(next.entries);
       return true;
     } catch (err: any) {
       console.error("Failed to save entry", err);
@@ -747,7 +621,161 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     }
   };
 
-  const saveMultipleEntries = async (entriesToSave: PasswordEntry[]) => {
+  const saveSingleEntry = (entry: PasswordEntry) => serializeWrite(() => commitEntry(entry));
+
+  // Listen for Auto-Save (password, card, subscription) and tray lock events once vault is loaded
+  useEffect(() => {
+    if (!isVaultLoaded) return;
+    const unlisteners: Array<() => void> = [];
+    let disposed = false;
+    const track = (stop: () => void) => {
+      if (disposed) stop();
+      else unlisteners.push(stop);
+    };
+    (async () => {
+      try {
+        const { listen } = await import('@tauri-apps/api/event');
+
+        const { invoke } = await import('@tauri-apps/api/core');
+        const listenSave = <T,>(name: string, save: (event: { payload: T & { operation_id?: string } }) => Promise<boolean | undefined>) =>
+          listen<{ requestId: string; accountId: string; data: T & { operation_id?: string } }>(name, async ({ payload }) => {
+            if (disposed || payload.accountId !== userId) return;
+            let saved = false;
+            try {
+              saved = await serializeWrite(async () =>
+                !disposed && await save({ payload: payload.data }) === true
+              );
+            } catch (error) {
+              console.error('Bridge save interrupted', error);
+            } finally {
+              await invoke('confirm_bridge_save', { requestId: payload.requestId, saved });
+            }
+          });
+
+        track(
+          await listen('tray-lock-vault', () => {
+            onLock();
+          })
+        );
+
+        track(
+          await listenSave<{ title: string; username: string; password: string }>(
+            'bridge-save-credential',
+            async (event) => {
+              const payload = event.payload;
+              if (!payload?.title || !payload?.password || !vaultFileRef.current) return;
+              try {
+                const normTitle = payload.title.trim().toLowerCase();
+                const host = credentialHost(payload.title);
+                const normUser = (payload.username || '').trim().toLowerCase();
+                const existingMatch = entriesRef.current.find(
+                  (e) =>
+                    e.type === 'password' &&
+                    (host ? (e.siteHost || credentialHost(e.title)) === host : e.title.trim().toLowerCase() === normTitle) &&
+                    (e.username || '').trim().toLowerCase() === normUser
+                );
+                const encryptedPassword = await encryptData(payload.password, cryptoKey);
+                const newEntry: PasswordEntry = existingMatch
+                  ? {
+                      ...existingMatch,
+                      encryptedPassword,
+                      plaintextPassword: undefined,
+                      lastModified: Date.now(),
+                    }
+                  : {
+                      id: `bridge_${payload.operation_id || crypto.randomUUID()}`,
+                      type: 'password',
+                      title: payload.title.trim(),
+                      username: (payload.username || '').trim(),
+                      encryptedPassword,
+                      isFavorite: false,
+                      category: inferCategoryFromSite(payload.title, 'other'),
+                      lastModified: Date.now(),
+                    };
+                return await commitEntry(newEntry, payload.operation_id);
+              } catch (err) {
+                console.error('Failed to auto-save credential from browser extension:', err);
+              }
+            }
+          )
+        );
+
+        track(
+          await listenSave<{ title: string; number: string; expiry: string; cvv: string }>(
+            'bridge-save-card',
+            async (event) => {
+              const payload = event.payload;
+              if (!payload?.number || !vaultFileRef.current) return;
+              try {
+                const cardJson = JSON.stringify({
+                  number: payload.number.trim(),
+                  expiry: (payload.expiry || '').trim(),
+                  cvv: (payload.cvv || '').trim(),
+                });
+                const encryptedPassword = await encryptData(cardJson, cryptoKey);
+                const last4 = payload.number.replace(/\D/g, '').slice(-4);
+                const newEntry: PasswordEntry = {
+                  id: `bridge_${payload.operation_id || crypto.randomUUID()}`,
+                  type: 'credit_card',
+                  title: (payload.title || (last4 ? `Card •••• ${last4}` : 'Credit Card')).trim(),
+                  username: last4 ? `•••• ${last4}` : '',
+                  encryptedPassword,
+                  isFavorite: false,
+                  category: 'work',
+                  lastModified: Date.now(),
+                };
+                return await commitEntry(newEntry, payload.operation_id);
+              } catch (err) {
+                console.error('Failed to auto-save card from browser extension:', err);
+              }
+            }
+          )
+        );
+
+        track(
+          await listenSave<{
+            title: string;
+            cost: string;
+            currency: string;
+            renewal_date?: string | null;
+            payment_method?: string | null;
+          }>('bridge-save-subscription', async (event) => {
+            const payload = event.payload;
+            if (!payload?.title || !payload?.cost || !vaultFileRef.current) return;
+            try {
+              const encryptedPassword = await encryptData(payload.cost.trim(), cryptoKey);
+              const newEntry: PasswordEntry = {
+                id: `bridge_${payload.operation_id || crypto.randomUUID()}`,
+                type: 'subscription',
+                title: payload.title.trim(),
+                username: '',
+                encryptedPassword,
+                cost: payload.cost.trim(),
+                currency: (payload.currency || getDefaultCurrencyForLang(i18n.language)).toUpperCase(),
+                renewalDate: payload.renewal_date || '',
+                paymentMethod: payload.payment_method || '',
+                isFavorite: false,
+                category: inferCategoryFromSite(payload.title, 'entertainment'),
+                lastModified: Date.now(),
+              };
+              return await commitEntry(newEntry, payload.operation_id);
+            } catch (err) {
+              console.error('Failed to auto-save subscription from browser extension:', err);
+            }
+          })
+        );
+      } catch {
+        // Running outside Tauri desktop runtime
+      }
+    })();
+
+    return () => {
+      disposed = true;
+      for (const fn of unlisteners) fn();
+    };
+  }, [cryptoKey, userId, isVaultLoaded]);
+
+  const saveMultipleEntries = (entriesToSave: PasswordEntry[]) => serializeWrite(async () => {
     if (!isVaultLoaded || !vaultFileRef.current) {
       alert(t('toast_vault_not_loaded'));
       return false;
@@ -782,9 +810,9 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       alert("Hata (Kaydedilemedi): " + err.message);
       return false;
     }
-  };
+  });
 
-  const deleteSingleEntry = async (id: string) => {
+  const deleteSingleEntry = (id: string) => serializeWrite(async () => {
     if (!isVaultLoaded || !vaultFileRef.current) {
       alert(t('toast_vault_not_loaded'));
       return false;
@@ -809,9 +837,9 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       alert("Hata (Silinemedi): " + err.message);
       return false;
     }
-  };
+  });
 
-  const deleteAllEntries = async () => {
+  const deleteAllEntries = () => serializeWrite(async () => {
     if (!isVaultLoaded || !vaultFileRef.current) {
       alert(t('toast_vault_not_loaded'));
       return false;
@@ -830,7 +858,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       alert("Hata (Silinemedi): " + err.message);
       return false;
     }
-  };
+  });
 
   const handleRestoreLocalBackup = async () => {
     const backup = readLocalBackup();
@@ -859,29 +887,25 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   };
 
   const saveEncryptedBackupToDisk = async (isAuto = false) => {
-    const backup = readLocalBackup();
-    const entriesMap: Record<string, EncryptedEntryDoc> = backup?.entries ? { ...backup.entries } : {};
-
-    if (Object.keys(entriesMap).length === 0 && entries.length > 0) {
-      for (const entry of entries) {
-        entriesMap[entry.id] = await encryptEntryForCloud(entry);
-      }
-    }
+    await pendingWrites.current;
+    const vault = vaultFileRef.current;
+    if (!vault) return;
+    const entriesMap = vault.entries;
 
     if (Object.keys(entriesMap).length === 0) {
       if (!isAuto) showToast(t('toast_no_entries_backup'));
       return;
     }
 
-    const dateStamp = new Date().toISOString().split('T')[0];
-    const filename = `aegis-auto-backup-${dateStamp}.json`;
+    const dateStamp = new Date().toISOString().replace(/:/g, '-');
+    const filename = `aegis-${userId}-${dateStamp}-${crypto.randomUUID()}.json`;
     const payload = JSON.stringify(
       {
         appName: "Aegis Vault",
         format: "aegis-encrypted-v2",
         exportedAt: new Date().toISOString(),
         totalEntries: Object.keys(entriesMap).length,
-        customCategories,
+        customCategories: vault.customCategories,
         encryptedEntries: entriesMap
       },
       null,
@@ -903,6 +927,10 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
           : `💾 ${t('toast_backup_saved')}: ${savedPath}`
       );
     } catch (err) {
+      if ('__TAURI_INTERNALS__' in window) {
+        showToast(String(err));
+        return;
+      }
       if (!isAuto) {
         // Fallback to browser download if not running inside Tauri desktop
         const blob = new Blob([payload], { type: 'application/json' });
@@ -1090,6 +1118,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
           newEntry.encryptedPassword = existing.encryptedPassword;
           newEntry.lastModified = existing.lastModified || parseInt(existing.id, 10) || Date.now();
         }
+        if (existing.title === newEntry.title) newEntry.siteHost = existing.siteHost;
         newEntry.isFavorite = existing.isFavorite;
         newEntry.plaintextPassword = secretData || existing.plaintextPassword;
       }
@@ -1165,23 +1194,18 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   };
 
   const handleReveal = async (id: string) => {
-    const updatedEntries = await Promise.all(entries.map(async (entry) => {
-      if (entry.id === id) {
-        if (entry.plaintextPassword) {
-          return { ...entry, plaintextPassword: undefined };
-        } else {
-          try {
-            const decrypted = await decryptData(entry.encryptedPassword.ciphertext, entry.encryptedPassword.iv, cryptoKey);
-            return { ...entry, plaintextPassword: decrypted };
-          } catch(e) {
-            console.error("Decryption failed", e);
-            return entry;
-          }
-        }
-      }
-      return entry;
-    }));
-    setEntries(updatedEntries);
+    const original = entriesRef.current.find(entry => entry.id === id);
+    if (!original) return;
+    try {
+      const plaintextPassword = original.plaintextPassword ? undefined : await decryptData(
+        original.encryptedPassword.ciphertext, original.encryptedPassword.iv, cryptoKey
+      );
+      setEntries(current => current.map(entry =>
+        entry === original ? { ...entry, plaintextPassword } : entry
+      ));
+    } catch (error) {
+      console.error('Decryption failed', error);
+    }
   };
 
   const toggleFavorite = async (id: string) => {
@@ -1325,110 +1349,64 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
 
       // 1. JSON parsing
       if (file.name.endsWith('.json') || content.trim().startsWith('{') || content.trim().startsWith('[')) {
-        try {
-          const parsed = JSON.parse(content);
-          if (parsed && parsed.format === 'aegis-encrypted-v2' && parsed.encryptedEntries && typeof parsed.encryptedEntries === 'object') {
-            for (const [entryId, encDoc] of Object.entries(parsed.encryptedEntries as Record<string, EncryptedEntryDoc>)) {
-              try {
-                const decrypted = await decryptEntryFromCloud(entryId, encDoc);
-                newImported.push(decrypted);
-              } catch (e) {
-                console.error("Encrypted backup entry decryption failed:", entryId, e);
-              }
+        const parsed = JSON.parse(content);
+        if (parsed && parsed.format === 'aegis-encrypted-v2' && parsed.encryptedEntries && typeof parsed.encryptedEntries === 'object') {
+          for (const [entryId, encDoc] of Object.entries(parsed.encryptedEntries as Record<string, EncryptedEntryDoc>)) {
+            try {
+              const decrypted = await decryptEntryFromCloud(entryId, encDoc);
+              newImported.push(decrypted);
+            } catch (e) {
+              console.error("Encrypted backup entry decryption failed:", entryId, e);
             }
           }
-          const items = Array.isArray(parsed) ? parsed : (parsed.entries || parsed.items || []);
-          for (const item of items) {
-            if (item.login && item.name) {
-              const plainPassword = item.login.password || '';
-              const username = item.login.username || '';
-              const title = item.name || 'Untitled';
-              const uri = (item.login.uris && item.login.uris[0] && item.login.uris[0].uri) || '';
-              const encrypted = plainPassword ? await encryptData(plainPassword, cryptoKey) : { ciphertext: '', iv: '' };
-              newImported.push({
-                id: Date.now().toString() + '_' + Math.random().toString(36).substring(2, 7),
-                type: 'password',
-                title,
-                username,
-                encryptedPassword: encrypted,
-                plaintextPassword: plainPassword || undefined,
-                category: autoCategory(title, uri, item.folder),
-                lastModified: Date.now()
-              });
-            } else if (item.title && (item.encryptedPassword || item.password || item.plaintextPassword)) {
-              let encrypted = item.encryptedPassword;
-              let plain = item.plaintextPassword || item.password;
-              if (!encrypted && plain) {
-                encrypted = await encryptData(plain, cryptoKey);
-              }
-              if (encrypted) {
-                newImported.push({
-                  id: item.id || (Date.now().toString() + '_' + Math.random().toString(36).substring(2, 7)),
-                  type: item.type || 'password',
-                  title: item.title,
-                  username: item.username || '',
-                  encryptedPassword: encrypted,
-                  plaintextPassword: plain || undefined,
-                  category: item.category || autoCategory(item.title, ''),
-                  isFavorite: !!item.isFavorite,
-                  lastModified: item.lastModified || Date.now(),
-                  cost: item.cost,
-                  currency: item.currency,
-                  paymentMethod: item.paymentMethod,
-                  renewalDate: item.renewalDate
-                });
-              }
-            }
-          }
-        } catch (e) {
-          console.error("JSON parse fallback", e);
         }
-      }
-
-      // 2. CSV parsing
-      if (newImported.length === 0) {
-        const parseCsvRows = (text: string) => {
-          const rows: string[][] = [];
-          let currentRow: string[] = [];
-          let currentCell = '';
-          let insideQuotes = false;
-
-          for (let i = 0; i < text.length; i++) {
-            const char = text[i];
-            const nextChar = text[i + 1];
-
-            if (char === '"') {
-              if (insideQuotes && nextChar === '"') {
-                currentCell += '"';
-                i++;
-              } else {
-                insideQuotes = !insideQuotes;
-              }
-            } else if (char === ',' && !insideQuotes) {
-              currentRow.push(currentCell.trim());
-              currentCell = '';
-            } else if ((char === '\r' || char === '\n') && !insideQuotes) {
-              if (char === '\r' && nextChar === '\n') i++;
-              currentRow.push(currentCell.trim());
-              if (currentRow.length > 1 || (currentRow.length === 1 && currentRow[0] !== '')) {
-                rows.push(currentRow);
-              }
-              currentRow = [];
-              currentCell = '';
-            } else {
-              currentCell += char;
+        const items = Array.isArray(parsed) ? parsed : (parsed.entries || parsed.items || []);
+        for (const item of items) {
+          if (item.login && item.name) {
+            const plainPassword = item.login.password || '';
+            const username = item.login.username || '';
+            const title = item.name || 'Untitled';
+            const uri = (item.login.uris && item.login.uris[0] && item.login.uris[0].uri) || '';
+            const encrypted = plainPassword ? await encryptData(plainPassword, cryptoKey) : { ciphertext: '', iv: '' };
+            newImported.push({
+              id: Date.now().toString() + '_' + Math.random().toString(36).substring(2, 7),
+              type: 'password',
+              title,
+              username,
+              encryptedPassword: encrypted,
+              siteHost: credentialHost(uri),
+              category: autoCategory(title, uri, item.folder),
+              lastModified: Date.now()
+            });
+          } else if (item.title && (item.encryptedPassword || item.password || item.plaintextPassword)) {
+            let encrypted = item.encryptedPassword;
+            let plain = item.plaintextPassword || item.password;
+            if (!encrypted && plain) {
+              encrypted = await encryptData(plain, cryptoKey);
+            }
+            if (encrypted) {
+              newImported.push({
+                id: item.id || (Date.now().toString() + '_' + Math.random().toString(36).substring(2, 7)),
+                type: item.type || 'password',
+                title: item.title,
+                username: item.username || '',
+                encryptedPassword: encrypted,
+                plaintextPassword: plain || undefined,
+                category: item.category || autoCategory(item.title, ''),
+                isFavorite: !!item.isFavorite,
+                lastModified: item.lastModified || Date.now(),
+                cost: item.cost,
+                currency: item.currency,
+                paymentMethod: item.paymentMethod,
+                renewalDate: item.renewalDate
+              });
             }
           }
-          if (currentCell || currentRow.length > 0) {
-            currentRow.push(currentCell.trim());
-            rows.push(currentRow);
-          }
-          return rows;
-        };
-
+        }
+      } else {
         const rows = parseCsvRows(content);
         if (rows.length > 1) {
-          const headers = rows[0].map(h => h.toLowerCase());
+          const headers = rows[0].map(h => h.trim().toLowerCase());
           const titleIdx = headers.findIndex(h => h === 'name' || h === 'title' || h === 'platform');
           const urlIdx = headers.findIndex(h => h === 'url' || h === 'login_uri' || h === 'site');
           const userIdx = headers.findIndex(h => h === 'username' || h === 'login_username' || h === 'login' || h === 'email');
@@ -1437,13 +1415,13 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
 
           for (let i = 1; i < rows.length; i++) {
             const row = rows[i];
-            const title = (titleIdx >= 0 ? row[titleIdx] : '') || (urlIdx >= 0 ? row[urlIdx] : '') || 'Untitled';
+            const title = row[titleIdx]?.trim() || row[urlIdx]?.trim();
             const url = urlIdx >= 0 ? row[urlIdx] : '';
             const username = userIdx >= 0 ? row[userIdx] : '';
             const plainPassword = passIdx >= 0 ? row[passIdx] : '';
             const folder = folderIdx >= 0 ? row[folderIdx] : '';
 
-            if (title || username || plainPassword) {
+            if (title && plainPassword) {
               const encrypted = plainPassword ? await encryptData(plainPassword, cryptoKey) : { ciphertext: '', iv: '' };
               newImported.push({
                 id: Date.now().toString() + '_' + Math.random().toString(36).substring(2, 7) + '_' + i,
@@ -1451,7 +1429,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 title: title.replace(/^https?:\/\//, '').replace(/\/.*$/, '') || title,
                 username,
                 encryptedPassword: encrypted,
-                plaintextPassword: plainPassword || undefined,
+                siteHost: credentialHost(url),
                 category: autoCategory(title, url, folder),
                 lastModified: Date.now()
               });
@@ -1922,12 +1900,13 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 }
                 setIsAccountBusy(true);
                 try {
-                  const { newKey, updatedVault, newRecoveryKey } = await changeLocalMasterPassword(
-                    userId,
-                    currMasterPass,
-                    newMasterPass
-                  );
-                  vaultFileRef.current = updatedVault;
+                  const { newKey, newRecoveryKey } = await serializeWrite(async () => {
+                    const result = await changeLocalMasterPassword(userId, currMasterPass, newMasterPass);
+                    writingKey.current = result.newKey;
+                    vaultFileRef.current = result.updatedVault;
+                    writeLocalBackup(result.updatedVault.entries);
+                    return result;
+                  });
                   onMasterKeyChange?.(newKey);
                   setCurrMasterPass('');
                   setNewMasterPass('');
@@ -1992,7 +1971,11 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 setAccountStatus(null);
                 setIsAccountBusy(true);
                 try {
-                  const keyStr = await regenerateRecoveryKeyForVault(userId, recoveryVaultPass);
+                  const keyStr = await serializeWrite(async () => {
+                    const result = await regenerateRecoveryKeyForVault(userId, recoveryVaultPass);
+                    vaultFileRef.current = result.updatedVault;
+                    return result.recoveryKey;
+                  });
                   setRecoveryVaultPass('');
                   setGeneratedRecoveryKey(keyStr);
                   setAccountStatus({
@@ -2060,7 +2043,11 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 setAccountStatus(null);
                 setIsAccountBusy(true);
                 try {
-                  await deleteLocalAccount(userId, deleteAccPass);
+                  await serializeWrite(async () => {
+                    await deleteLocalAccount(userId, deleteAccPass);
+                    writingKey.current = null;
+                    vaultFileRef.current = null;
+                  });
                   onLock();
                 } catch (err: any) {
                   setAccountStatus({ type: 'err', text: getLocalizedStoreError(err, t, 'sec_delete_err') });
