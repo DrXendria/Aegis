@@ -1,3 +1,5 @@
+import { useAppearance, setAppearance } from '../paper';
+import { generatePassword } from '../generator';
 import { type VaultKey } from '../nativeCrypto';
 import { invoke } from '@tauri-apps/api/core';
 import { copySecret, openSession, watchSession } from '../session';
@@ -8,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { 
   Shield, Plus, Key, LogOut, Copy, Eye, EyeOff, Sun, Moon, 
   Search, LayoutGrid, Star, CreditCard, FileText, X,
-  Calendar, CreditCard as CardIcon, Bell, Download, Trash2, User, Edit2, ChevronDown, Save, Database, Check,
+  Calendar, ChevronRight, Monitor, LockKeyhole, HardDrive, Puzzle, Folder, Download, Trash2, User, Edit2, ChevronDown, Save, Database, Check,
   Upload, AlertTriangle, Smartphone, Share2, Clock, Sparkles
 } from 'lucide-react';
 import { decryptData, encryptData } from '../crypto';
@@ -139,9 +141,36 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   const [isScanningHealth, setIsScanningHealth] = useState(false); 
   const [showNewPassword, setShowNewPassword] = useState(false);
   
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const appearance = useAppearance();
   const [activeTab, setActiveTab] = useState('all');
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [draftType, setDraftType] = useState('password');
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const revealVersion = useRef(0);
+  const [menu, setMenu] = useState('');
+  const [sorted, setSorted] = useState(false);
+  const [limit, setLimit] = useState(100);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const listVisible = !['profile','security','data','mobile','extension'].includes(activeTab);
+  const choose = (tab: string) => {
+    mainRef.current?.scrollTo(0, 0);
+    setActiveTab(tab);
+    setMenu('');
+    setLimit(100);
+    closeDetail();
+  };
+  const navigate = (tab: string) => {
+    setFavoritesOnly(tab === 'fav');
+    setSearchQuery('');
+    setSelectedCategoryFilter('all');
+    choose(tab === 'fav' ? 'all' : tab);
+  };
+  const filterCategory = (id: string) => {
+    setSelectedCategoryFilter(id);
+    setLimit(100);
+    setMenu('');
+  };
   const [userName, setUserName] = useState('');
 
   const [subCost, setSubCost] = useState('');
@@ -177,21 +206,6 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   const [accountStatus, setAccountStatus] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [isAccountBusy, setIsAccountBusy] = useState(false);
 
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleChange = (e: MediaQueryListEvent) => {
-      const newTheme = e.matches ? 'dark' : 'light';
-      setTheme(newTheme);
-      document.documentElement.setAttribute('data-theme', newTheme);
-    };
-    
-    const initialTheme = mediaQuery.matches ? 'dark' : 'light';
-
-    document.documentElement.setAttribute('data-theme', initialTheme);
-
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
-  }, []);
 
 
   // Inline editing state for user name
@@ -217,6 +231,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   // The next queued write can start before React renders the preceding one.
   const setEntries = (next: PasswordEntry[] | ((prev: PasswordEntry[]) => PasswordEntry[])) => {
     entriesRef.current = typeof next === 'function' ? next(entriesRef.current) : next;
+    setHealthReport(null);
     renderEntries(entriesRef.current);
   };
 
@@ -228,6 +243,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     title: string;
     message: string;
     requireConfirmText?: boolean;
+    actionLabel?: string;
     onConfirm: () => Promise<void>;
   } | null>(null);
   const [confirmTextInput, setConfirmTextInput] = useState('');
@@ -282,7 +298,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     const decryptedJson = await decryptData(raw.ciphertext, raw.iv, cryptoKey);
     const parsed = JSON.parse(decryptedJson) as PasswordEntry;
     if (typeof parsed?.title !== 'string' || (parsed.id && parsed.id !== entryId)) throw new Error('Invalid entry');
-    return { ...parsed, plaintextPassword: undefined, id: entryId };
+    return { ...parsed, type: parsed.type || 'password', username: parsed.username || '', plaintextPassword: undefined, id: entryId };
   };
 
   const loadGeneration = useRef(0);
@@ -559,10 +575,8 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   }) => serializeWrite(async () => {
     if (!isVaultLoaded || !vaultFileRef.current) {
       alert(t('toast_vault_not_loaded'));
-      return;
+      return false;
     }
-    if (patch.userName !== undefined) setUserName(patch.userName);
-    if (patch.customCategories !== undefined) setCustomCategories(patch.customCategories);
 
     try {
       const nextVault: LocalVaultFile = {
@@ -575,15 +589,19 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
         updatedAt: timestamp()
       };
       await persistVaultFile(nextVault);
+      if (patch.userName !== undefined) setUserName(patch.userName);
+      if (patch.customCategories !== undefined) setCustomCategories(patch.customCategories);
       if (patch.userName !== undefined || patch.language !== undefined) {
         await updateLocalAccountMeta(userId, {
           ...(patch.userName !== undefined ? { userName: patch.userName } : {}),
           ...(patch.language !== undefined ? { language: patch.language } : {}),
         });
       }
+      return true;
     } catch (err: any) {
       console.error("Failed to save vault settings", err);
-      alert("Hata (Kaydedilemedi): " + err.message);
+      alert(t('error')+' · '+t('save'));
+      return false;
     }
   });
 
@@ -607,7 +625,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       return true;
     } catch (err: any) {
       console.error("Failed to save entry", err);
-      alert("Hata (Kaydedilemedi): " + err.message);
+      alert(t('error')+' · '+t('save'));
       return false;
     }
   };
@@ -770,12 +788,12 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     };
   }, [cryptoKey, userId, isVaultLoaded, onLock, i18n.language]);
 
-  const saveMultipleEntries = (entriesToSave: PasswordEntry[], categories?: CustomCategory[]) => serializeWrite(async () => {
+  const saveMultipleEntries = (entriesToSave: PasswordEntry[], categories?: CustomCategory[], replaceCategories = false) => serializeWrite(async () => {
     if (!isVaultLoaded || !vaultFileRef.current) {
       alert(t('toast_vault_not_loaded'));
       return false;
     }
-    if (entriesToSave.length === 0) return true;
+    if (!entriesToSave.length && !categories) return true;
     try {
       const nextEntriesMap: Record<string, EncryptedEntryDoc> = {
         ...(vaultFileRef.current.entries || {})
@@ -785,7 +803,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       }
 
       const existing = vaultFileRef.current.customCategories || [];
-      const merged = [...existing, ...(categories ?? []).filter(c => !existing.some(item => item.id === c.id))];
+      const merged = replaceCategories && categories ? categories : [...existing, ...(categories ?? []).filter(c => !existing.some(item => item.id === c.id))];
       await persistVaultFile({
         ...vaultFileRef.current,
         ...(categories ? { customCategories: merged } : {}),
@@ -806,7 +824,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       return true;
     } catch (err: any) {
       console.error("Failed to batch save entries", err);
-      alert("Hata (Kaydedilemedi): " + err.message);
+      alert(t('error')+' · '+t('save'));
       return false;
     }
   });
@@ -833,7 +851,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       return true;
     } catch (err: any) {
       console.error("Failed to delete entry", err);
-      alert("Hata (Silinemedi): " + err.message);
+      alert(t('error')+' · '+t('delete'));
       return false;
     }
   });
@@ -854,7 +872,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       return true;
     } catch (err: any) {
       console.error("Failed to clear entries", err);
-      alert("Hata (Silinemedi): " + err.message);
+      alert(t('error')+' · '+t('delete'));
       return false;
     }
   });
@@ -921,7 +939,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       );
     } catch (err) {
       if ('__TAURI_INTERNALS__' in window) {
-        showToast(String(err));
+        showToast(t('toast_export_err'));
         return;
       }
       if (!isAuto) {
@@ -986,22 +1004,6 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     }
   }, [entries, oldPasswordsCount, t]);
 
-  const toggleTheme = () => {
-    const nextTheme = theme === 'dark' ? 'light' : 'dark';
-    setTheme(nextTheme);
-    document.documentElement.setAttribute('data-theme', nextTheme);
-  };
-
-  const generatePassword = () => {
-    const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()_+~`|}{[]:;?><,./-=";
-    let password = "";
-    for (let i = 0; i < 18; i++) {
-      const randomNumber = Math.floor(Math.random() * chars.length);
-      password += chars.substring(randomNumber, randomNumber + 1);
-    }
-    return password;
-  };
-
   const handleCopyPassword = async (entry: PasswordEntry) => {
     let textToCopy = entry.plaintextPassword;
     if (!textToCopy && entry.encryptedPassword && entry.encryptedPassword.ciphertext) {
@@ -1052,7 +1054,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     if (!newTitle) return;
 
     let secretData = newPassword;
-    if (activeTab === 'card') {
+    if (draftType === 'credit_card') {
       secretData = JSON.stringify({ number: ccNumber, expiry: ccExpiry, cvv: ccCvv });
     }
 
@@ -1061,10 +1063,11 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       encrypted = await encryptData(secretData, cryptoKey);
     }
 
-    let type: PasswordEntry['type'] = 'password';
-    if (activeTab === 'subs') type = 'subscription';
-    if (activeTab === 'card') type = 'credit_card';
-    if (activeTab === 'note') type = 'secure_note';
+    const type = draftType as PasswordEntry['type'];
+    if (type === 'password' && newTotpSecret.trim() && !parseTotpInput(newTotpSecret)) {
+      showToast(t('invalid') + ' · TOTP');
+      return;
+    }
 
     let newEntry: PasswordEntry = {
       id: editingId || crypto.randomUUID(),
@@ -1094,7 +1097,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
         }
         if (existing.title === newEntry.title) newEntry.siteHost = existing.siteHost;
         newEntry.isFavorite = existing.isFavorite;
-        newEntry.plaintextPassword = secretData || existing.plaintextPassword;
+
       }
       const ok = await saveSingleEntry(newEntry);
       if (!ok) return;
@@ -1108,12 +1111,13 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
 
   const closeModal = () => {
     setIsAdding(false);
+    setShowNewPassword(false);
     setEditingId(null);
     setNewTitle('');
     setNewUsername('');
     setNewPassword('');
     setNewTotpSecret('');
-    setNewCategory('social');
+    setNewCategory('other');
     setIsAddingCategoryModal(false);
     setModalCategoryInput('');
     setSubCost('');
@@ -1125,12 +1129,28 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     setCcCvv('');
   };
 
-  const openEditModal = (entry: PasswordEntry) => {
+  const openEditModal = async (entry: PasswordEntry) => {
+    const generation = loadGeneration.current;
+    if (entry.type === 'credit_card' || entry.type === 'secure_note') {
+      try {
+        const secret = entry.plaintextPassword ?? await decryptData(entry.encryptedPassword.ciphertext, entry.encryptedPassword.iv, cryptoKey);
+        if (generation !== loadGeneration.current) return;
+        if (entry.type === 'credit_card') {
+          const cc = JSON.parse(secret);
+          setCcNumber(cc.number || '');
+          setCcExpiry(cc.expiry || '');
+          setCcCvv(cc.cvv || '');
+        } else setNewPassword(secret);
+      } catch {
+        showToast(t('toast_backup_decrypt_err'));
+        return;
+      }
+    }
+    closeDetail();
     setEditingId(entry.id);
-    setActiveTab(entry.type === 'subscription' ? 'subs' : entry.type === 'credit_card' ? 'card' : entry.type === 'secure_note' ? 'note' : 'all');
+    setDraftType(entry.type);
     setNewTitle(entry.title);
-    setNewUsername(entry.username);
-    setNewPassword('');
+    setNewUsername(entry.username || '');
     setNewTotpSecret(entry.totpSecret || '');
     setNewCategory(entry.category || 'other');
     setIsAddingCategoryModal(false);
@@ -1141,15 +1161,6 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       setSubCurrency(entry.currency || 'TRY');
       setSubMethod(entry.paymentMethod || '');
       setSubDate(entry.renewalDate || '');
-    }
-    
-    if (entry.type === 'credit_card' && entry.plaintextPassword) {
-      try {
-        const cc = JSON.parse(entry.plaintextPassword);
-        setCcNumber(cc.number || '');
-        setCcExpiry(cc.expiry || '');
-        setCcCvv(cc.cvv || '');
-      } catch {}
     }
     
     setIsAdding(true);
@@ -1168,12 +1179,14 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
   };
 
   const handleReveal = async (id: string) => {
+    const version = ++revealVersion.current;
     const original = entriesRef.current.find(entry => entry.id === id);
     if (!original) return;
     try {
       const plaintextPassword = original.plaintextPassword ? undefined : await decryptData(
         original.encryptedPassword.ciphertext, original.encryptedPassword.iv, cryptoKey
       );
+      if (version !== revealVersion.current) return;
       setEntries(current => current.map(entry =>
         entry === original ? { ...entry, plaintextPassword } : entry
       ));
@@ -1239,7 +1252,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       name: trimmed
     };
     const updated = [...customCategories, newCat];
-    await saveVaultPatch({ customCategories: updated });
+    if (!await saveVaultPatch({ customCategories: updated })) return;
     showToast(`${t("category_added") || "Kategori başarıyla eklendi"}: ${trimmed}`);
     return newCat.id;
   };
@@ -1258,10 +1271,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
           .map(e => ({ ...e, category: 'other' }));
         if (selectedCategoryFilter === catId) setSelectedCategoryFilter('all');
         if (newCategory === catId) setNewCategory('other');
-        await saveVaultPatch({ customCategories: updatedCats });
-        if (affectedEntries.length > 0) {
-          await saveMultipleEntries(affectedEntries);
-        }
+        if (!await saveMultipleEntries(affectedEntries, updatedCats, true)) return;
         showToast(t("category_deleted") || "Kategori silindi");
       }
     });
@@ -1274,7 +1284,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     }
     const newId = await handleCreateCategory(customCategoryInput);
     if (newId) {
-      setSelectedCategoryFilter(newId);
+      filterCategory(newId);
     }
     setCustomCategoryInput('');
     setIsAddingCategoryInline(false);
@@ -1298,7 +1308,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     const CatIcon = details.icon;
     return (
       <span className="category-badge" title={details.name}>
-        <CatIcon size={12} style={{ color: details.color }} />
+        <CatIcon size={12} />
         <span>{details.name}</span>
       </span>
     );
@@ -1337,12 +1347,15 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
             newImported.push(entry);
           }
         }
+        if (parsed?.appName === 'Aegis Vault' && Array.isArray(parsed.customCategories)) {
+          restoredCategories = parsed.customCategories.filter((c: CustomCategory) => typeof c?.id === 'string' && typeof c.name === 'string');
+        }
         const items = isBackup ? [] : Array.isArray(parsed) ? parsed : (parsed.entries || parsed.items || []);
         for (const item of items) {
           if (item.login && item.name) {
             const plainPassword = item.login.password || '';
             const username = item.login.username || '';
-            const title = item.name || 'Untitled';
+            const title = item.name || t('entry');
             const uri = (item.login.uris && item.login.uris[0] && item.login.uris[0].uri) || '';
             const encrypted = plainPassword ? await encryptData(plainPassword, cryptoKey) : { ciphertext: '', iv: '' };
             newImported.push({
@@ -1355,9 +1368,11 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
               category: autoCategory(title, uri, item.folder),
               lastModified: timestamp()
             });
-          } else if (item.title && (item.encryptedPassword || item.password || item.plaintextPassword)) {
+          } else if (item.title && (item.encryptedPassword || typeof item.password === "string" || item.plaintextPassword)) {
             let encrypted = item.encryptedPassword;
             let plain = item.plaintextPassword || item.password;
+            if (encrypted?.ciphertext) await decryptData(encrypted.ciphertext, encrypted.iv, cryptoKey);
+            if (!encrypted && !plain) encrypted = { ciphertext: '', iv: '' };
             if (!encrypted && plain) {
               encrypted = await encryptData(plain, cryptoKey);
             }
@@ -1368,7 +1383,8 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 title: item.title,
                 username: item.username || '',
                 encryptedPassword: encrypted,
-                plaintextPassword: plain || undefined,
+                siteHost: credentialHost(item.siteHost || item.title),
+                totpSecret: typeof item.totpSecret === 'string' ? item.totpSecret : undefined,
                 category: item.category || autoCategory(item.title, ''),
                 isFavorite: !!item.isFavorite,
                 lastModified: item.lastModified || timestamp(),
@@ -1441,14 +1457,15 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       const exportItems = await Promise.all(entries.map(async (e) => {
         let plain = e.plaintextPassword;
         if (!plain && e.encryptedPassword && e.encryptedPassword.ciphertext) {
-          try {
-            plain = await decryptData(e.encryptedPassword.ciphertext, e.encryptedPassword.iv, cryptoKey);
-          } catch {}
+          plain = await decryptData(e.encryptedPassword.ciphertext, e.encryptedPassword.iv, cryptoKey);
         }
         return {
           title: e.title,
           username: e.username,
           password: plain || '',
+          paymentMethod: e.paymentMethod,
+          siteHost: e.siteHost,
+          totpSecret: e.totpSecret,
           type: e.type,
           category: e.category || 'other',
           cost: e.cost,
@@ -1471,7 +1488,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `aegis-backup-${new Date().toISOString().split('T')[0]}.json`;
+      a.download = `aegis-plaintext-${new Date().toISOString().split('T')[0]}.json`;
       a.click();
       URL.revokeObjectURL(url);
       showToast(t('toast_export_ok'));
@@ -1497,14 +1514,14 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
 
   const filteredEntries = useMemo(() => {
     let filtered = entries;
-    if (activeTab === 'fav') {
+    if (favoritesOnly) {
       filtered = filtered.filter(entry => entry.isFavorite);
     }
     return filtered.filter(entry => 
       entry.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-      entry.username.toLowerCase().includes(searchQuery.toLowerCase())
+      (entry.username || '').toLowerCase().includes(searchQuery.toLowerCase())
     );
-  }, [entries, searchQuery, activeTab]);
+  }, [entries, searchQuery, favoritesOnly]);
 
   const allCategoriesList = useMemo(() => {
     return getAllCategories(customCategories, t);
@@ -1515,7 +1532,8 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     if (activeTab === 'card') return filteredEntries.filter(e => e.type === 'credit_card');
     if (activeTab === 'note') return filteredEntries.filter(e => e.type === 'secure_note');
     if (activeTab === 'old') return filteredEntries.filter(isPasswordOld);
-    if (activeTab === 'all' || activeTab === 'fav') return filteredEntries.filter(e => e.type === 'password');
+    if (activeTab === 'totp') return filteredEntries.filter(e => e.totpSecret);
+    if (activeTab === 'password') return filteredEntries.filter(e => e.type === 'password');
     return filteredEntries;
   })();
 
@@ -1527,9 +1545,9 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     return currentTabEntries.filter(e => e.category === categoryId).length;
   };
 
-  const monthlyCostSummary = useMemo(() => {
+  const monthlyCostSummary = (() => {
     const totals = new Map<string, number>();
-    entries.filter(e => e.type === 'subscription').forEach(sub => {
+    currentTabEntries.filter(e => e.type === 'subscription' && (selectedCategoryFilter==='all'||(e.category||'other')===selectedCategoryFilter)).forEach(sub => {
       const cost = parseFloat(sub.cost || '0');
       if (!isNaN(cost) && cost > 0) {
         const code = sub.currency || 'USD';
@@ -1540,11 +1558,107 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
     return Array.from(totals.entries())
       .map(([code, sum]) => formatCurrencyAmount(sum, code))
       .join(' + ');
-  }, [entries]);
+  })();
 
   const displayUserName = userName || userEmail.split('@')[0];
   const userInitial = displayUserName.charAt(0).toUpperCase();
 
+  const detail = entries.find(e => e.id === detailId);
+  const closeDetail = () => {
+    revealVersion.current++;
+    if (detail?.plaintextPassword) void handleReveal(detail.id);
+    setDetailId(null);
+  };
+  const shortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      if (confirmDialog) { setConfirmDialog(null); setConfirmTextInput(''); }
+      else if (isAdding) closeModal();
+      else if (detailId) closeDetail();
+      else if (menu) setMenu('');
+      else if (searchQuery) setSearchQuery('');
+      else onLock();
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !isAdding && !confirmDialog) {
+      event.preventDefault();
+      closeDetail();
+      if (!listVisible) navigate('all');
+      setMenu('');
+      requestAnimationFrame(() => searchRef.current?.focus());
+    }
+  });
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => shortcut(event);
+    const outside = (event: PointerEvent) => {
+      if (!(event.target as Element).closest('[data-menu]')) setMenu('');
+    };
+    window.addEventListener('keydown', key);
+    window.addEventListener('pointerdown', outside);
+    return () => {
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('pointerdown', outside);
+    };
+  }, []);
+  const displayEntries = currentTabEntries.filter(e =>
+    selectedCategoryFilter === 'all' || (e.category || 'other') === selectedCategoryFilter
+  );
+  if (sorted) displayEntries.sort((a,b) => a.title.localeCompare(b.title, i18n.language));
+  const kinds: Record<string,string> = {
+    password:t('password'), subscription:t('subscriptions'), credit_card:t('credit_cards'), secure_note:t('secure_notes')
+  };
+  const sections: Record<string,string> = {
+    all:t('category_all'), password:t('passwords'), subs:t('subscriptions'), card:t('credit_cards'),
+    note:t('secure_notes'), totp:'2FA', old:t('old_passwords'), security:t('security'),
+    profile:t('settings'), mobile:t('mobile_companion'), data:t('data_management'), extension:t('extension')
+  };
+  const tabType = ({subs:'subscription', card:'credit_card', note:'secure_note'} as Record<string,string>)[activeTab] || 'password';
+  const openNew = () => {
+    closeModal();
+    setDraftType(tabType);
+    setNewCategory(selectedCategoryFilter === 'all' ? 'other' : selectedCategoryFilter);
+    setIsAdding(true);
+  };
+  const categoryName = getCategoryDetails(selectedCategoryFilter, customCategories, t).name;
+  const renderCode = (entry: PasswordEntry) => {
+    const code = totpCodes[entry.id];
+    return code && entry.totpSecret && <button className="paper-code" dir="ltr" title={t('copy_code')}
+      onClick={async () => {
+        const current = await generateTotpCode(entry.totpSecret!);
+        if (current) { await copySecret(current.code); showToast(t('toast_copied')); }
+      }}>{formatTotpCode(code.code)} <small>{code.remaining}</small></button>;
+  };
+  const renderDetails = (entry: PasswordEntry) => {
+    const card = entry.type === 'credit_card';
+    let secret = entry.plaintextPassword;
+    if (card && secret) {
+      try {
+        const fields = JSON.parse(secret);
+        secret = [fields.number, fields.expiry, fields.cvv].filter(Boolean).join(' · ');
+      } catch { secret = undefined; }
+    }
+    return <div className="modal-overlay" onClick={closeDetail}>
+      <section role="dialog" aria-modal="true" aria-label={entry.title}
+        className="glass-panel modal-content paper-detail" onClick={e=>e.stopPropagation()}>
+        <div className="paper-between"><span>{kinds[entry.type]}</span>
+          <button autoFocus title={t('cancel')} onClick={closeDetail}><X size={19}/></button></div>
+        <h2><bdi>{entry.title}</bdi></h2>
+        {renderCategoryBadge(entry.category)}
+        {entry.username && <button className="paper-field" title={t('click_copy_username')} onClick={()=>handleCopyUsername(entry.username)}>
+          <bdi>{entry.username}</bdi><Copy size={16}/></button>}
+        {entry.type==='subscription' && <p>{entry.cost} {entry.currency} · {entry.paymentMethod}<br/>{t('renewal_date_label')} {formatDate(entry.renewalDate || '')}</p>}
+        {entry.encryptedPassword?.ciphertext && <div className="paper-field">
+          <bdi>{secret || '••••••••••••'}</bdi>
+          <button onClick={()=>handleReveal(entry.id)} title={t('toggle_password_visibility')}>{secret ? <EyeOff size={18}/> : <Eye size={18}/>}</button>
+          <button onClick={()=>handleCopyPassword(entry)} title={t('copy')}><Copy size={17}/></button>
+        </div>}
+        {renderCode(entry)}
+        <div className="paper-buttons">
+          <button className="neon-btn primary" onClick={()=>openEditModal(entry)}><Edit2 size={16}/>{t('edit')}</button>
+          {(entry.type==='password'||entry.type==='subscription') && <button className="neon-btn" onClick={()=>handleShareAccount(entry)}><Share2 size={16}/>{t('share_handoff')}</button>}
+          <button className="neon-btn danger" onClick={()=>handleDelete(entry.id)}><Trash2 size={16}/>{t('delete')}</button>
+        </div>
+      </section>
+    </div>;
+  };
   const renderContent = () => {
     if (activeTab === 'profile') {
       return (
@@ -1552,7 +1666,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
           
           {/* User Profile Card */}
           <div className="glass-panel" style={{ padding: '32px', display: 'flex', alignItems: 'center', gap: '24px' }}>
-            <div style={{ width: '80px', height: '80px', borderRadius: '40px', background: 'var(--accent-primary)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '32px', fontWeight: 700 }}>
+            <div style={{ width: '80px', height: '80px', borderRadius: '40px', background: 'var(--accent-primary)', color: 'var(--bg-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '32px', fontWeight: 700 }}>
               {userInitial}
             </div>
             <div>
@@ -1648,11 +1762,24 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
               />
             </div>
 
+          <label className="paper-between">{t('theme')}
+            <select value={appearance} onChange={e=>setAppearance(e.target.value)}>
+              {['light','dark','system'].map(k=><option key={k} value={k}>{t(k)}</option>)}
+            </select>
+          </label>
+          </div>
+          <button className="neon-btn danger" onClick={handleSignOut}>{t('logout')}</button>
+        </div>
+      );
+    }
+    if (activeTab === 'security') {
+      return <div className="paper-section">
+        <div className="glass-panel" style={{padding:24}}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--border-subtle)' }}>
               <div>
-                <h4 style={{ margin: 0, fontSize: '16px' }}>Auto-Lock (Inactivity)</h4>
+                <h4 style={{ margin: 0, fontSize: '16px' }}>{t('auto_lock')}</h4>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '13px', margin: 0 }}>
-                  Automatically locks vault and wipes RAM after inactivity.
+                  {t('local')}
                 </p>
               </div>
               <CustomDropdown
@@ -1661,7 +1788,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   { value: '15', label: '15 min' },
                   { value: '30', label: '30 min' },
                   { value: '60', label: '60 min' },
-                  { value: '0', label: 'Off' }
+                  { value: '0', label: t('off') }
                 ]}
                 value={String(autoLockMinutes)}
                 onChange={(val) => {
@@ -1677,9 +1804,9 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
           <div className="glass-panel flex-col gap-4" style={{ padding: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
               <div>
-                <h3 style={{ fontSize: '18px', margin: 0 }}>Vault Security Health (100% Offline)</h3>
+                <h3 style={{ fontSize: '18px', margin: 0 }}>{t('security')}</h3>
                 <p style={{ margin: '4px 0 0 0', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
-                  Detects weak, reused, and 90+ day old passwords locally in RAM.
+                  {t('weak_passwords')} · {t('reused')} · {t('old_passwords')}
                 </p>
               </div>
               <button
@@ -1689,7 +1816,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 onClick={runLocalHealthAudit}
                 style={{ padding: '9px 16px', fontSize: '13px' }}
               >
-                {isScanningHealth ? '...' : 'Scan Vault'}
+                {isScanningHealth ? '...' : t('check')}
               </button>
             </div>
 
@@ -1697,25 +1824,25 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }}>
                   <div style={{ padding: '12px', borderRadius: '10px', background: 'rgba(52, 211, 153, 0.08)', border: '1px solid rgba(52, 211, 153, 0.25)' }}>
-                    <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>Security Score</div>
+                    <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>{t('score')}</div>
                     <div style={{ fontSize: '22px', fontWeight: 700, color: healthReport.score >= 80 ? '#34d399' : healthReport.score >= 50 ? '#fbbf24' : '#f87171' }}>
                       {healthReport.score}%
                     </div>
                   </div>
                   <div style={{ padding: '12px', borderRadius: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border-subtle)' }}>
-                    <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>Weak</div>
+                    <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>{t('weak_passwords')}</div>
                     <div style={{ fontSize: '20px', fontWeight: 600, color: healthReport.weak.length > 0 ? '#f87171' : '#34d399' }}>
                       {healthReport.weak.length}
                     </div>
                   </div>
                   <div style={{ padding: '12px', borderRadius: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border-subtle)' }}>
-                    <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>Reused</div>
+                    <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>{t('reused')}</div>
                     <div style={{ fontSize: '20px', fontWeight: 600, color: healthReport.reused.length > 0 ? '#fbbf24' : '#34d399' }}>
                       {healthReport.reused.length}
                     </div>
                   </div>
                   <div style={{ padding: '12px', borderRadius: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border-subtle)' }}>
-                    <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>90+ Days Old</div>
+                    <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>{t('password_old_badge')}</div>
                     <div style={{ fontSize: '20px', fontWeight: 600, color: healthReport.old.length > 0 ? '#fbbf24' : '#34d399' }}>
                       {healthReport.old.length}
                     </div>
@@ -2061,6 +2188,12 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
             </form>
           </div>
 
+      </div>;
+    }
+    if (activeTab === 'extension') {
+      return (
+        <div className="paper-section">
+          {!bridgeToken && <p>{t('offline')}</p>}
           {bridgeToken && (
             <div className="glass-panel flex-col gap-4" style={{ padding: '24px' }}>
               <h3 style={{ fontSize: '18px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px', margin: 0 }}>
@@ -2071,7 +2204,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
               </p>
               <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
                 <input
-                  type="text"
+                  type="password"
                   readOnly
                   value={bridgeToken}
                   className="neon-input"
@@ -2279,7 +2412,8 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
             </div>
 
             <button 
-              onClick={handleExportVault} 
+              disabled={!isVaultLoaded}
+              onClick={()=>setConfirmDialog({title:t('export_data'), message:t('plain_warning'), actionLabel:t('export_data'), onConfirm:handleExportVault})}
               className="neon-btn flex-center gap-2 w-full" 
               style={{ justifyContent: 'center', padding: '16px', fontSize: '15px' }}
             >
@@ -2372,26 +2506,6 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       );
     }
 
-    const isSubTab = activeTab === 'subs';
-    const isCardTab = activeTab === 'card';
-    const isNoteTab = activeTab === 'note';
-    
-    let displayEntries = filteredEntries;
-    if (isSubTab) displayEntries = filteredEntries.filter(e => e.type === 'subscription');
-    else if (isCardTab) displayEntries = filteredEntries.filter(e => e.type === 'credit_card');
-    else if (isNoteTab) displayEntries = filteredEntries.filter(e => e.type === 'secure_note');
-    else if (activeTab === 'old') displayEntries = filteredEntries.filter(isPasswordOld);
-    else if (activeTab === 'all' || activeTab === 'fav') displayEntries = filteredEntries.filter(e => e.type === 'password');
-
-    if (selectedCategoryFilter !== 'all') {
-      displayEntries = displayEntries.filter(e => {
-        if (selectedCategoryFilter === 'other') {
-          return !e.category || e.category === 'other';
-        }
-        return e.category === selectedCategoryFilter;
-      });
-    }
-
     if (isVaultLoading) {
       return (
         <div className="glass-panel flex-col flex-center" style={{ padding: '64px 24px', opacity: 0.8, marginTop: '24px' }}>
@@ -2457,435 +2571,94 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
       );
     }
 
-    if (isNoteTab) {
-      return (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '20px' }}>
-          {displayEntries.map(entry => (
-            <div key={entry.id} className="password-card" style={{ flexDirection: 'column', alignItems: 'flex-start', padding: '24px' }}>
-              <div className="flex-center w-full" style={{ justifyContent: 'space-between', marginBottom: '12px' }}>
-                <div className="flex-center gap-2" style={{ flexWrap: 'wrap' }}>
-                  <h3 style={{ fontSize: '18px', fontWeight: 600, margin: 0 }}>{entry.title}</h3>
-                  {renderCategoryBadge(entry.category)}
-                </div>
-                <div className="flex-center gap-2">
-                  <button onClick={() => toggleFavorite(entry.id)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
-                    <Star size={16} fill={entry.isFavorite ? "gold" : "transparent"} color={entry.isFavorite ? "gold" : "var(--text-secondary)"} />
-                  </button>
-                  <button onClick={() => handleReveal(entry.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}>
-                    {entry.plaintextPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                  <button onClick={() => openEditModal(entry)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}><Edit2 size={16} /></button>
-                  <button onClick={() => handleDelete(entry.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--accent-danger)' }}><Trash2 size={16} /></button>
-                </div>
-              </div>
-              <div style={{ 
-                width: '100%', 
-                background: 'rgba(0,0,0,0.1)', 
-                padding: '16px', 
-                borderRadius: '12px', 
-                fontSize: '14px', 
-                color: 'var(--text-secondary)', 
-                minHeight: '100px', 
-                whiteSpace: 'pre-wrap' 
-              }}>
-                {entry.plaintextPassword ? entry.plaintextPassword : "\u2022".repeat(30) + '\n' + "\u2022".repeat(30)}
-              </div>
-            </div>
-          ))}
-        </div>
-      );
-    }
-
-    if (isCardTab) {
-      return (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '24px' }}>
-          {displayEntries.map(entry => {
-            let ccData: any = null;
-            if (entry.plaintextPassword) {
-              try { ccData = JSON.parse(entry.plaintextPassword); } catch { }
-            }
-            return (
-              <div key={entry.id} style={{
-                background: 'linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.03) 100%)',
-                border: '1px solid rgba(255,255,255,0.1)',
-                borderRadius: '20px',
-                padding: '24px',
-                boxShadow: '0 16px 32px rgba(0,0,0,0.3)',
-                position: 'relative',
-                overflow: 'hidden'
-              }}>
-                <div style={{ position: 'absolute', top: '-50px', right: '-50px', width: '150px', height: '150px', background: 'rgba(255,255,255,0.05)', borderRadius: '50%' }} />
-                
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '32px' }}>
-                  <div className="flex-center gap-2" style={{ flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '1px' }}>{entry.title}</span>
-                    {renderCategoryBadge(entry.category)}
-                  </div>
-                  <div className="flex-center gap-2">
-                    <button onClick={() => toggleFavorite(entry.id)} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
-                      <Star size={16} fill={entry.isFavorite ? "gold" : "transparent"} color={entry.isFavorite ? "gold" : "var(--text-secondary)"} />
-                    </button>
-                    <button onClick={() => handleReveal(entry.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}>
-                      {entry.plaintextPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                    <button onClick={() => openEditModal(entry)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}><Edit2 size={16} /></button>
-                    <button onClick={() => handleDelete(entry.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--accent-danger)' }}><Trash2 size={16} /></button>
-                  </div>
-                </div>
-
-                <div style={{ fontSize: '22px', letterSpacing: '2px', fontFamily: 'monospace', marginBottom: '24px', textShadow: '0 2px 4px rgba(0,0,0,0.5)' }}>
-                  {ccData ? ccData.number : "\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022"}
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-                  <div className="flex-col">
-                    <span style={{ fontSize: '10px', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>{t("card_holder_label")}</span>
-                    <span style={{ fontSize: '14px', fontWeight: 500, letterSpacing: '1px' }}>{entry.username.toUpperCase() || t("name_surname")}</span>
-                  </div>
-                  <div className="flex-col" style={{ alignItems: 'flex-end' }}>
-                    <span style={{ fontSize: '10px', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>{t("expiry_label")}</span>
-                    <span style={{ fontSize: '14px', fontFamily: 'monospace' }}>{ccData ? ccData.expiry : "\u2022\u2022/\u2022\u2022"}</span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      );
-    }
-
-    return (
-      <div className="flex-col gap-4">
-        <SwipeableList type={SwipeableListType.IOS} fullSwipe={false}>
-        {displayEntries.map(entry => (
-          <SwipeableListItem
-            key={entry.id}
-            leadingActions={
-              <LeadingActions>
-                <SwipeAction onClick={() => openEditModal(entry)}>
-                  <div className="flex-center" style={{ background: 'var(--accent-color)', color: 'white', padding: '0 24px', borderRadius: '16px', margin: '0 8px 16px 0', height: 'calc(100% - 16px)' }}>
-                    <Edit2 size={24} />
-                  </div>
-                </SwipeAction>
-              </LeadingActions>
-            }
-            trailingActions={
-              <TrailingActions>
-                <SwipeAction destructive={true} onClick={() => handleDelete(entry.id)}>
-                  <div className="flex-center" style={{ background: 'var(--accent-danger)', color: 'white', padding: '0 24px', borderRadius: '16px', margin: '0 0 16px 8px', height: 'calc(100% - 16px)' }}>
-                    <Trash2 size={24} />
-                  </div>
-                </SwipeAction>
-              </TrailingActions>
-            }
-          >
-            <div className="password-card" style={{ width: '100%', marginBottom: '16px' }}>
-              <div style={{ flex: 1 }}>
-              <div className="flex-center gap-2" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>
-                <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>{entry.title}</h3>
-                <button 
-                  onClick={() => toggleFavorite(entry.id)} 
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
-                >
-                  <Star size={16} fill={entry.isFavorite ? "gold" : "transparent"} color={entry.isFavorite ? "gold" : "var(--text-secondary)"} />
-                </button>
-                {renderCategoryBadge(entry.category)}
-                {isPasswordOld(entry) && (
-                  <span 
-                    className="badge-old-password" 
-                    title={t("password_old_warning") || "Bu şifre 90+ gündür güncellenmedi"}
-                  >
-                    <Clock size={12} /> {t("password_old_badge") || "90+ gün"}
-                  </span>
-                )}
-              </div>
-              
-              {entry.type === 'subscription' ? (
-                <div style={{ display: 'flex', gap: '16px', marginTop: '8px', flexWrap: 'wrap' }}>
-                  <span className="flex-center gap-2" style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                    <CardIcon size={14} /> {entry.cost} {entry.currency} ({entry.paymentMethod})
-                  </span>
-                  <span className="flex-center gap-2" style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                    <Calendar size={14} /> Yenilenme: {formatDate(entry.renewalDate || '')}
-                  </span>
-                </div>
-              ) : (
-                <p 
-                  onClick={() => entry.username && handleCopyUsername(entry.username)}
-                  style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '4px 0 0 0', cursor: entry.username ? 'pointer' : 'default' }}
-                  title={entry.username ? t("click_copy_username") : undefined}
-                >
-                  {entry.username}
-                </p>
-              )}
-              {entry.totpSecret && totpCodes[entry.id] && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const code = totpCodes[entry.id].code;
-                    copySecret(code);
-                    showToast(`2FA ${formatTotpCode(code)} ${t('toast_copied')}`);
-                  }}
-                  style={{
-                    marginTop: '8px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '4px 10px',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(52, 211, 153, 0.35)',
-                    background: 'rgba(52, 211, 153, 0.08)',
-                    color: '#34d399',
-                    fontSize: '12.5px',
-                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                  title="2FA TOTP — Click to copy (auto-clears in 30s)"
-                >
-                  <span>2FA: {formatTotpCode(totpCodes[entry.id].code)}</span>
-                  <span style={{ opacity: 0.75, fontSize: '11px' }}>{totpCodes[entry.id].remaining}s</span>
-                </button>
-              )}
-            </div>
-            
-            <div className="flex-center gap-2">
-              <div className="password-text-box">
-                {entry.plaintextPassword ? entry.plaintextPassword : "\u2022".repeat(16)}
-              </div>
-              <button 
-                onClick={() => handleReveal(entry.id)} 
-                className="neon-btn" 
-                style={{ padding: '10px' }}
-                title={t("toggle_password_visibility")}
-              >
-                {entry.plaintextPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+    return <div className="paper-table">
+      <div className="paper-row paper-head">
+        <button onClick={()=>setSorted(!sorted)}>{t('entry')} {sorted?'↑':'↕'}</button>
+        <span className="paper-user">{t(activeTab==='subs'?'monthly_cost':'username')}</span>
+        <span>{t('category')}</span><span className="paper-kind">{t('kind')}</span><span>{t('actions')}</span>
+      </div>
+      <SwipeableList type={SwipeableListType.IOS} fullSwipe={false}>
+        {displayEntries.slice(0,limit).map(entry => {
+          const Icon = entry.type==='credit_card' ? CreditCard : entry.type==='secure_note' ? FileText : entry.type==='subscription' ? Calendar : Key;
+          const info = entry.type==='subscription' ? [entry.cost, entry.currency, entry.paymentMethod].filter(Boolean).join(' ') : entry.username;
+          const open = () => setDetailId(entry.id);
+          return <SwipeableListItem key={entry.id}
+            leadingActions={<LeadingActions><SwipeAction onClick={()=>openEditModal(entry)}><Edit2/></SwipeAction></LeadingActions>}
+            trailingActions={<TrailingActions><SwipeAction onClick={()=>handleDelete(entry.id)}><Trash2/></SwipeAction></TrailingActions>}>
+            <div className="paper-row">
+              <button className="paper-name" onClick={open} title={entry.title}>
+                <span className="paper-mark"><Icon size={16}/></span>
+                <span><bdi>{entry.title}</bdi><small className="paper-small">{info}</small>
+                  {isPasswordOld(entry) && <small title={t('password_old_warning')}>{t('password_old_badge')}</small>}
+                  {entry.type==='subscription' && entry.renewalDate && <small>{formatDate(entry.renewalDate)}</small>}
+                  {entry.totpSecret && <small>2FA</small>}
+                </span>
               </button>
-              <button 
-                onClick={() => handleCopyPassword(entry)} 
-                className="neon-btn" 
-                style={{ padding: '10px' }}
-                title={t("copy_password") || "Şifreyi Kopyala (30s sonra temizlenir)"}
-              >
-                <Copy size={18} />
-              </button>
-              <button 
-                onClick={() => handleShareAccount(entry)} 
-                className="neon-btn" 
-                style={{ padding: '10px' }}
-                title={t("share_handoff")}
-              >
-                <Share2 size={18} />
-              </button>
-              <button onClick={() => openEditModal(entry)} className="neon-btn" style={{ padding: '10px' }}>
-                <Edit2 size={18} />
-              </button>
-              <button onClick={() => handleDelete(entry.id)} className="neon-btn" style={{ padding: '10px', color: 'var(--accent-danger)' }}>
-                <Trash2 size={18} />
-              </button>
-            </div>
+              <div className="paper-user">
+                {entry.username && entry.type!=='subscription'
+                  ? <button title={t('click_copy_username')} onClick={()=>handleCopyUsername(entry.username)}><bdi>{entry.username}</bdi></button>
+                  : <button onClick={open}>{info || '—'}</button>}
+                {renderCode(entry)}
+              </div>
+              <button className="paper-cat" onClick={()=>filterCategory(entry.category||'other')}>{renderCategoryBadge(entry.category)}</button>
+              <button className="paper-kind" onClick={open}>{kinds[entry.type]}</button>
+              <div className="paper-actions">
+                <button title={t('favorites')} aria-pressed={!!entry.isFavorite} onClick={()=>toggleFavorite(entry.id)}><Star size={16} fill={entry.isFavorite?'currentColor':'none'}/></button>
+                {entry.encryptedPassword?.ciphertext && <button title={t('copy')} onClick={()=>handleCopyPassword(entry)}><Copy size={16}/></button>}
+                <button onClick={open} title={t('actions')}><ChevronRight size={18}/></button>
+              </div>
             </div>
           </SwipeableListItem>
-        ))}
-        </SwipeableList>
-      </div>
-    );
+        })}
+      </SwipeableList>
+      {limit<displayEntries.length && <button className="neon-btn" onClick={()=>setLimit(limit+100)}>+ {Math.min(100,displayEntries.length-limit)}</button>}
+    </div>;
   };
 
   return (
-    <div className="app-layout">
-      {/* Sidebar */}
-      <aside className="sidebar">
-        <div className="flex-center gap-3 mb-8" style={{ padding: '0 8px' }}>
-          <Shield size={32} style={{ color: 'var(--text-primary)' }} />
-          <h1 style={{ fontSize: '24px', fontWeight: 700, margin: 0, letterSpacing: '0.5px' }}>Aegis</h1>
-        </div>
-
-        <nav className="sidebar-nav">
-          <div className={`sidebar-item ${activeTab === 'all' ? 'active' : ''}`} onClick={() => setActiveTab('all')}>
-            <LayoutGrid size={18} /> {t("all_items")}
-          </div>
-          <div className={`sidebar-item ${activeTab === 'fav' ? 'active' : ''}`} onClick={() => setActiveTab('fav')}>
-            <Star size={18} /> {t("favorites")}
-          </div>
-          <div className={`sidebar-item ${activeTab === 'subs' ? 'active' : ''}`} onClick={() => setActiveTab('subs')}>
-            <Bell size={18} /> {t("subscriptions")}
-          </div>
-          <div className={`sidebar-item ${activeTab === 'card' ? 'active' : ''}`} onClick={() => setActiveTab('card')}>
-            <CreditCard size={18} /> {t("credit_cards")}
-          </div>
-          <div className={`sidebar-item ${activeTab === 'note' ? 'active' : ''}`} onClick={() => setActiveTab('note')}>
-            <FileText size={18} /> {t("secure_notes")}
-          </div>
-          <div className={`sidebar-item ${activeTab === 'old' ? 'active' : ''}`} onClick={() => setActiveTab('old')}>
-            <Clock size={18} /> {t("old_passwords")}
-            {oldPasswordsCount > 0 && (
-              <span className="count-badge warning" style={{ marginLeft: 'auto', background: 'rgba(245, 158, 11, 0.2)', color: '#f59e0b', border: '1px solid rgba(245, 158, 11, 0.4)' }}>
-                {oldPasswordsCount}
-              </span>
-            )}
-          </div>
-          <div className={`sidebar-item ${activeTab === 'mobile' ? 'active' : ''}`} onClick={() => setActiveTab('mobile')}>
-            <Smartphone size={18} /> {t("mobile_companion")}
-          </div>
-          <div style={{ marginTop: 'auto' }} className="flex-col gap-2">
-            <div className={`sidebar-item ${activeTab === 'data' ? 'active' : ''}`} onClick={() => setActiveTab('data')}>
-              <Database size={18} /> {t("data_management")}
-            </div>
-          </div>
+    <div className="paper">
+      <header className="paper-bar">
+        <button className="paper-brand" onClick={()=>navigate('all')}><img src="/favicon.svg" alt="Aegis"/><span>Aegis</span></button>
+        <nav>
+          <button aria-pressed={listVisible && !favoritesOnly && activeTab!=='old'} onClick={()=>navigate('all')}>{t('vault')}</button>
+          <button aria-pressed={favoritesOnly} onClick={()=>navigate('fav')}>{t('favorites')}</button>
+          <button aria-pressed={activeTab==='security'||activeTab==='old'} onClick={()=>navigate('security')}>{t('security')}{oldPasswordsCount>0 && <small title={t('old_passwords_tooltip')}>{oldPasswordsCount}</small>}</button>
+          <button aria-pressed={!listVisible && activeTab!=='security'} onClick={()=>navigate('profile')}>{t('settings')}</button>
         </nav>
-      </aside>
-
-      {/* Main Content Area */}
-      <main className="main-content">
-        <header className="topbar" style={{ position: 'relative', zIndex: 1000 }}>
-          <div className="mobile-logo">
-            <Shield size={24} style={{ color: 'var(--text-primary)' }} />
-            <h1 style={{ fontSize: '20px', fontWeight: 700, margin: 0, letterSpacing: '0.5px' }}>Aegis</h1>
+        {listVisible && <label className="paper-search"><Search size={16}/>
+          <input type="search" ref={searchRef} value={searchQuery} placeholder={t('search_placeholder')} onChange={e=>{setSearchQuery(e.target.value);setLimit(100)}}/>
+          <kbd>Ctrl K</kbd></label>}
+        <div className="paper-tools">
+          <div data-menu="">
+            <button title={t('theme')} onClick={()=>setMenu(menu==='theme'?'':'theme')}>{appearance==='light'?<Sun size={17}/>:appearance==='dark'?<Moon size={17}/>:<Monitor size={17}/>}</button>
+            {menu==='theme' && <div className="paper-pop">{['light','dark','system'].map(k=><button key={k} aria-pressed={appearance===k} onClick={()=>{setAppearance(k);setMenu('')}}>{t(k)}</button>)}</div>}
           </div>
-          <div className="search-container">
-            <Search size={18} className="search-icon" />
-            <input 
-              type="text" 
-              className="search-input" 
-              placeholder={t("search_placeholder")}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
+          <button onClick={onLock} title={t('lock')}><LockKeyhole size={17}/></button>
+          <div data-menu="">
+            <button className="paper-avatar" title={displayUserName} onClick={()=>setMenu(menu==='user'?'':'user')}>{userInitial}</button>
+            {menu==='user' && <div className="paper-pop"><button onClick={()=>navigate('profile')}><User size={16}/>{t('profile')}</button>
+              <button onClick={handleSignOut}><LogOut size={16}/>{t('logout')}</button></div>}
           </div>
-          
-          <div className="flex-center gap-3">
-            {/* Old Password Alert Pill if any */}
-            {oldPasswordsCount > 0 && (
-              <button
-                type="button"
-                onClick={() => setActiveTab('old')}
-                className="neon-btn flex-center gap-2"
-                style={{ padding: '8px 12px', borderRadius: '12px', fontSize: '12px', background: 'rgba(245, 158, 11, 0.15)', borderColor: 'rgba(245, 158, 11, 0.4)', color: '#f59e0b' }}
-                title={`${oldPasswordsCount} ${t("old_passwords_tooltip")}`}
-              >
-                <AlertTriangle size={15} />
-                <span>{oldPasswordsCount}</span>
-              </button>
-            )}
-
-            <button onClick={toggleTheme} className="neon-btn flex-center" style={{ padding: '10px', width: '42px', height: '42px', borderRadius: '12px' }}>
-              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-            <div style={{ position: 'relative' }}>
-              <button 
-                onClick={() => setIsProfileOpen(!isProfileOpen)}
-                className="neon-btn flex-center gap-2" 
-                style={{ padding: '8px 16px', borderRadius: '24px', background: 'var(--accent-primary)', border: 'none' }}
-              >
-                <div style={{ color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '14px' }}>
-                  {displayUserName}
-                </div>
-                <ChevronDown size={16} style={{ color: '#fff' }} />
-              </button>
-
-              {isProfileOpen && (
-                <div className="glass-panel" style={{ 
-                  position: 'absolute', top: '120%', right: '0', 
-                  width: '240px', padding: '16px', zIndex: 100, 
-                  display: 'flex', flexDirection: 'column', gap: '12px',
-                  boxShadow: '0 8px 32px rgba(0,0,0,0.5)'
-                }}>
-                  <button onClick={() => { setActiveTab('profile'); setIsProfileOpen(false); }} className="neon-btn w-full flex-center gap-2" style={{ padding: '12px', fontSize: '14px' }}>
-                    <User size={16} /> {t("profile")}
-                  </button>
-                  
-                  <button onClick={onLock} className="neon-btn w-full flex-center gap-2" style={{ padding: '12px', fontSize: '14px' }}>
-                    <LogOut size={16} /> {t("lock")}
-                  </button>
-                  <button onClick={handleSignOut} className="neon-btn danger w-full flex-center gap-2" style={{ padding: '12px', fontSize: '14px' }}>
-                    <LogOut size={16} /> {t("logout")}
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </header>
-
-        <div className="content-area">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: (activeTab !== 'profile' && activeTab !== 'data' && activeTab !== 'mobile') ? '20px' : '32px' }}>
-            <div>
-              <h2 style={{ fontSize: '24px', fontWeight: 600 }}>
-                {activeTab === 'all' ? t('all_items') : 
-                 activeTab === 'fav' ? t('favorites') : 
-                 activeTab === 'subs' ? t('subscriptions') : 
-                 activeTab === 'card' ? t('credit_cards') : 
-                 activeTab === 'note' ? t('secure_notes') : 
-                 activeTab === 'old' ? t('old_passwords') :
-                 activeTab === 'mobile' ? t('mobile_companion') :
-                 activeTab === 'profile' ? t("profile") : 
-                 t("data_management")}
-              </h2>
-              {activeTab === 'subs' && (
-                <p style={{ color: 'var(--text-secondary)', fontSize: '13px', marginTop: '4px' }}>
-                  {t("monthly_cost")} <strong style={{ color: 'var(--text-primary)' }}>{monthlyCostSummary}</strong>
-                </p>
-              )}
-              {activeTab === 'old' && (
-                <p style={{ color: '#f59e0b', fontSize: '13px', marginTop: '4px' }}>
-                  ⚠️ {oldPasswordsCount} {t("old_passwords_banner")}
-                </p>
-              )}
-            </div>
-            
-            {(activeTab !== 'profile' && activeTab !== 'data' && activeTab !== 'mobile') && (
-              <button onClick={() => { setIsAdding(true); setEditingId(null); setSubCurrency(getDefaultCurrencyForLang(i18n.language)); }} className="neon-btn primary flex-center gap-2" style={{ padding: '12px 20px', borderRadius: '12px' }}>
-                <Plus size={18} /> {t("add_new")}
-              </button>
-            )}
-          </div>
-
-          {(activeTab === 'all' || activeTab === 'fav' || activeTab === 'subs' || activeTab === 'card' || activeTab === 'note' || activeTab === 'old') && (
-            <div className="category-bar-container">
-              <div className="category-bar">
-                <button
-                  type="button"
-                  className={`category-chip ${selectedCategoryFilter === 'all' ? 'active' : ''}`}
-                  onClick={() => setSelectedCategoryFilter('all')}
-                >
-                  <LayoutGrid size={14} className="category-icon" />
-                  <span>{t('category_all')}</span>
-                  <span className="count-badge">{currentTabEntries.length}</span>
-                </button>
-
-                {allCategoriesList.map(cat => {
-                  const CatIcon = cat.icon;
-                  const count = getCategoryCount(cat.id);
-                  const isActive = selectedCategoryFilter === cat.id;
-                  return (
-                    <div key={cat.id} className="category-chip-wrapper">
-                      <button
-                        type="button"
-                        className={`category-chip ${isActive ? 'active' : ''}`}
-                        onClick={() => setSelectedCategoryFilter(cat.id)}
-                        style={isActive ? { borderColor: cat.color, color: 'var(--text-primary)' } : {}}
-                      >
-                        <CatIcon size={14} className="category-icon" style={{ color: cat.color }} />
-                        <span>{cat.name}</span>
-                        {count > 0 && <span className="count-badge">{count}</span>}
-                      </button>
-                      {cat.isCustom && (
-                        <button
-                          type="button"
-                          className="category-delete-btn"
-                          title={t('delete')}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteCategory(cat.id);
-                          }}
-                        >
-                          <X size={12} />
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-
+        </div>
+      </header>
+      <main className="paper-main" ref={mainRef}>
+        <div className="paper-heading paper-between">
+          <h1>{listVisible && activeTab!=='old' ? t(favoritesOnly?'favorites':'all_items') : sections[activeTab]}
+            {listVisible && <small>({displayEntries.length})</small>}</h1>
+          {listVisible && <button disabled={!isVaultLoaded} className="neon-btn primary" onClick={openNew}><Plus size={16}/>{t('add_new')}</button>}
+        </div>
+        {listVisible ? <>
+          <div className="paper-between paper-options">
+            <nav>{['all','password','subs','card','note','totp',...(activeTab==='old'?['old']:[])].map(key=>
+              <button key={key} aria-pressed={key===activeTab} onClick={()=>choose(key)}>{sections[key]}</button>)}</nav>
+            <div data-menu="">
+              <button className="neon-btn" onClick={()=>setMenu(menu==='cats'?'':'cats')}><Folder size={15}/>{selectedCategoryFilter==='all'?t('categories'):categoryName}<ChevronDown size={13}/></button>
+              {menu==='cats' && <div className="paper-pop paper-categories">
+                <button onClick={()=>filterCategory('all')} aria-pressed={selectedCategoryFilter==='all'}><LayoutGrid size={15}/>{t('category_all')}<small>{currentTabEntries.length}</small></button>
+                {allCategoriesList.map(cat=><div className="paper-between" key={cat.id}>
+                  <button onClick={()=>filterCategory(cat.id)} aria-pressed={selectedCategoryFilter===cat.id}><cat.icon size={15}/>{cat.name}<small>{getCategoryCount(cat.id)}</small></button>
+                  {cat.isCustom && <button title={t('delete')} onClick={()=>{setMenu('');handleDeleteCategory(cat.id)}}><Trash2 size={15}/></button>}
+                </div>)}
                 {isAddingCategoryInline ? (
                   <div className="category-inline-add">
                     <input
@@ -2931,21 +2704,29 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                     <span>{t('add_category')}</span>
                   </button>
                 )}
-              </div>
+              </div>}
             </div>
-          )}
-
-          {renderContent()}
-        </div>
+          </div>
+          {activeTab==='subs' && <p className="paper-summary">{t('monthly_cost')} {monthlyCostSummary}</p>}
+          {activeTab==='old' && <p className="paper-summary">{t('old_passwords_banner')}</p>}
+        </> : <nav className="paper-subnav">
+          {(activeTab==='security'?['old','data']:['profile','data','extension','mobile']).map(key=>
+            <button key={key} aria-pressed={key===activeTab} onClick={()=>navigate(key)}>{sections[key]}</button>)}
+        </nav>}
+        {renderContent()}
       </main>
-
+      <footer className="paper-between paper-footer">
+        <span><HardDrive size={15}/>{t('local')}</span>
+        <button onClick={()=>navigate('extension')}><Puzzle size={15}/>{t('extension')}<ChevronRight size={14}/></button>
+      </footer>
+      {detail && renderDetails(detail)}
       {/* Add / Edit Modal */}
       {isAdding && (
         <div className="modal-overlay">
           <div className="glass-panel modal-content">
             <div className="flex-center w-full" style={{ justifyContent: 'space-between', marginBottom: '24px' }}>
               <h3 style={{ fontSize: '20px', fontWeight: 600 }}>
-                {editingId ? (t("edit_content") || "İçeriği Düzenle") : t("add_password")}
+                {editingId ? (t("edit_content") || "İçeriği Düzenle") : t("add_new")}
               </h3>
               <button onClick={closeModal} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}>
                 <X size={20} />
@@ -2953,6 +2734,13 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
             </div>
 
             <form onSubmit={handleAdd} className="flex-col gap-4">
+              {!editingId && <select aria-label={t('kind')} value={draftType} onChange={e=>{
+                setDraftType(e.target.value);
+                setNewPassword(''); setShowNewPassword(false); setNewTotpSecret('');
+                setNewUsername(''); setCcNumber(''); setCcCvv(''); setCcExpiry('');
+              }}>
+                {Object.entries(kinds).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+              </select>}
               <input 
                 type="text" 
                 placeholder={t("platform_title")} 
@@ -2962,7 +2750,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 required
               />
 
-              {activeTab === 'card' ? (
+              {draftType === 'credit_card' ? (
                 <>
                   <input 
                     type="text" 
@@ -2983,7 +2771,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   <div style={{ display: 'flex', gap: '12px' }}>
                     <input 
                       type="text" 
-                      placeholder="AA/YY" 
+                      placeholder={t("expiry_label")}
                       value={ccExpiry}
                       onChange={(e) => setCcExpiry(e.target.value)}
                       className="neon-input"
@@ -3002,7 +2790,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                     />
                   </div>
                 </>
-              ) : activeTab === 'subs' ? (
+              ) : draftType === 'subscription' ? (
                 <>
                   <input 
                     type="text" 
@@ -3058,9 +2846,9 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                     />
                   </div>
                 </>
-              ) : activeTab === 'note' ? (
+              ) : draftType === 'secure_note' ? (
                 <textarea 
-                  placeholder="Gizli notunuz..." 
+                  placeholder={t("note_placeholder")}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   className="neon-input"
@@ -3107,7 +2895,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   </button>
                   <input
                     type="text"
-                    placeholder="2FA / TOTP Secret (optional — Base32 or otpauth://...)"
+                    placeholder={`2FA · ${t('secret')} (Base32 / otpauth://)`}
                     value={newTotpSecret}
                     onChange={(e) => setNewTotpSecret(e.target.value)}
                     className="neon-input"
@@ -3234,7 +3022,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                 type="text"
                 className="neon-input"
                 style={{ marginBottom: '18px' }}
-                placeholder="DELETE / SIL"
+                placeholder={i18n.language==='tr'?'SIL':'DELETE'}
                 value={confirmTextInput}
                 onChange={(e) => setConfirmTextInput(e.target.value)}
                 autoFocus
@@ -3263,7 +3051,7 @@ const Vault: React.FC<VaultProps> = ({ cryptoKey, userId, userEmail, onLock, onA
                   opacity: (confirmDialog.requireConfirmText && confirmTextInput.trim().toUpperCase() !== 'DELETE' && confirmTextInput.trim().toUpperCase() !== 'SIL') ? 0.45 : 1
                 }}
               >
-                {t('delete')}
+                {confirmDialog.actionLabel ?? t('delete')}
               </button>
             </div>
           </div>

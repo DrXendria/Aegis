@@ -1,3 +1,4 @@
+import paper from './paper.json';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import { EXTRA_TRANSLATIONS_A } from './i18n.extra-a';
@@ -40,8 +41,8 @@ const resources: Record<string, { translation: Record<string, string> }> = {
       "generate": "Oluştur",
       "save_encrypted": "Şifrele ve Kaydet",
       "vault_empty": "Kasanız şu an boş.",
-      "search_placeholder": "Şifrelerde ara...",
-      "all_items": "Tüm Şifreler",
+      "search_placeholder": "Kasada ara...",
+      "all_items": "Tüm kayıtlar",
       "favorites": "Favoriler",
       "subscriptions": "Abonelikler",
       "credit_cards": "Kredi Kartları",
@@ -4017,6 +4018,8 @@ for (const [lng, dict] of Object.entries(allExtra)) {
 
 Object.assign(resources, NEW_LANGS_A, NEW_LANGS_B);
 
+for (const [lng, dict] of Object.entries(paper)) Object.assign(resources[lng].translation, dict);
+
 const supportedLngs = [
   'tr', 'en', 'de', 'es', 'fr', 'it', 'pt', 'ru', 'zh', 'hi', 'ko', 'ja', 'ar', 'fa', 'el',
   'he', 'da', 'no', 'sv', 'fi', 'nl', 'pl', 'id', 'uk', 'fil',
@@ -4036,5 +4039,13 @@ i18n
       escapeValue: false
     }
   });
+
+function updateDocumentLanguage(language: string) {
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = language;
+  document.documentElement.dir = i18n.dir(language);
+}
+updateDocumentLanguage(initialLng);
+i18n.on('languageChanged', updateDocumentLanguage);
 
 export default i18n;

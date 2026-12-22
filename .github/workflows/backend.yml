@@ -53,11 +53,16 @@ jobs:
         with:
           node-version: 24
       - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: node scripts/extension-i18n.mjs --check
+      - run: npm run build
       - uses: browser-actions/setup-firefox@v1
       - uses: browser-actions/setup-geckodriver@latest
       - run: cargo build --locked --manifest-path native-host/Cargo.toml
       - run: |
           npm install --prefix "$RUNNER_TEMP/browser" --no-save playwright@1.66.1
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium --no-shell
-          PLAYWRIGHT_MODULE="$RUNNER_TEMP/browser/node_modules/playwright/index.mjs" \
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/browser/node_modules/playwright/index.mjs"
+          node scripts/paper-smoke.mjs
+          node scripts/popup-smoke.mjs
           AEGIS_NATIVE="$PWD/native-host/target/debug/aegis-native" node scripts/browser-smoke.mjs

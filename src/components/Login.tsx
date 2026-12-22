@@ -295,26 +295,15 @@ const Login: React.FC<LoginProps> = ({ onUnlock }) => {
   const handleDownloadEmergencyKit = () => {
     if (!pendingRecovery) return;
     const content = [
-      '============================================================',
-      '               AEGIS VAULT — EMERGENCY KIT                  ',
-      '============================================================',
+      'Aegis · ' + t('rec_save_title'),
+      pendingRecovery.account.email,
+      t('created') + ' · ' + new Date().toLocaleDateString(i18n.language),
       '',
-      `Account:      ${pendingRecovery.account.email}`,
-      `Created:      ${new Date().toISOString().split('T')[0]}`,
+      t('recovery'),
+      pendingRecovery.recoveryKey,
       '',
-      'RECOVERY KEY (KEEP OFFLINE & PRIVATE):',
-      `  ${pendingRecovery.recoveryKey}`,
-      '',
-      'IMPORTANT:',
-      '- Aegis Vault is 100% local and zero-knowledge. We never store',
-      '  your passwords or this Recovery Key on any server.',
-      '- If you forget your Profile Password or Vault Password, use',
-      '  this Recovery Key on the Aegis sign-in or unlock screen to',
-      '  reset your password without losing your encrypted vault.',
-      '- Store this file on an encrypted USB drive or print it and',
-      '  keep it in a safe physical location.',
-      '============================================================',
-      '',
+      t('rec_save_desc'),
+      t('rec_forgot_profile') + ' / ' + t('rec_forgot_vault'),
     ].join('\n');
 
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });

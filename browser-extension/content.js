@@ -1,4 +1,13 @@
 (() => {
+  const { t: tr } = globalThis.aegisPaper;
+  function paperStyle(host) {
+    host.dir = globalThis.aegisPaper.dir;
+    host.lang = globalThis.aegisPaper.lang;
+    const dark = globalThis.aegisPaper.theme === 'dark';
+    return dark
+      ? ':host{--paper:#19191a;--ink:#f5f5f4;--muted:#bababa;--line:#39393a;--hover:#282828}'
+      : ':host{--paper:#fff;--ink:#171717;--muted:#5f5f60;--line:#dededb;--hover:#efefed}';
+  }
   const BANNER_HOST_ID = 'aegis-vault-save-host';
   const AUTOFILL_HOST_ID = 'aegis-vault-autofill-host';
 
@@ -234,9 +243,9 @@
 
     const shadow = host.attachShadow({ mode: 'closed' });
     const style = document.createElement('style');
-    style.textContent = `
+    style.textContent = paperStyle(host) + `
       .menu {
-        background: #0f1217; color: #f3f5f8; border: 1px solid #262e3a;
+        background: var(--paper); color: var(--ink); border: 1px solid var(--line);
         border-radius: 10px; overflow: hidden;
         font-family: system-ui, -apple-system, sans-serif;
         box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
@@ -245,21 +254,21 @@
         display: flex; align-items: center; justify-content: space-between;
         padding: 8px 12px; font-size: 11px; font-weight: 600;
         letter-spacing: 0.03em; text-transform: uppercase;
-        color: #9aa4b2; background: #13171e; border-bottom: 1px solid #1f2631;
+        color: var(--muted); background: var(--hover); border-bottom: 1px solid var(--line);
       }
       .header-left { display: flex; align-items: center; gap: 6px; }
-      .dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; }
-      .close { background: none; border: none; color: #7c8796; cursor: pointer; font-size: 15px; padding: 0 2px; }
+      .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); }
+      .close { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 15px; padding: 0 2px; }
       .list { max-height: 180px; overflow-y: auto; }
       .item {
-        width: 100%; text-align: left; background: transparent; border: none;
-        border-bottom: 1px solid #1a202a; padding: 9px 12px; color: #f3f5f8;
+        width: 100%; text-align: start; background: transparent; border: none;
+        border-bottom: 1px solid var(--line); padding: 9px 12px; color: var(--ink);
         cursor: pointer; display: flex; flex-direction: column; gap: 2px;
       }
       .item:last-child { border-bottom: none; }
-      .item:hover { background: #171d26; }
+      .item:hover { background: var(--hover); }
       .title { font-size: 12.5px; font-weight: 600; }
-      .sub { font-size: 11.5px; color: #9aa4b2; }
+      .sub { font-size: 11.5px; color: var(--muted); }
     `;
 
     const menu = document.createElement('div');
@@ -272,12 +281,12 @@
     const dot = document.createElement('span');
     dot.className = 'dot';
     headerLeft.appendChild(dot);
-    headerLeft.append(mode === 'card' ? 'Aegis Cards' : 'Aegis Vault');
+    headerLeft.append(mode === 'card' ? tr('credit_cards') : 'Aegis');
 
     const closeBtn = document.createElement('button');
     closeBtn.className = 'close';
     closeBtn.type = 'button';
-    closeBtn.setAttribute('aria-label', 'Close');
+    closeBtn.setAttribute('aria-label', tr('cancel'));
     closeBtn.textContent = '×';
     closeBtn.addEventListener('mousedown', (e) => {
       e.preventDefault();
@@ -313,7 +322,7 @@
         const last4 = (item.number || '').replace(/\D/g, '').slice(-4);
         subEl.textContent = `•••• ${last4}${item.expiry ? `  •  ${item.expiry}` : ''}`;
       } else {
-        subEl.textContent = item.username || 'Click to fill password';
+        subEl.textContent = item.username || tr('fill');
       }
 
       btn.appendChild(titleEl);
@@ -347,30 +356,30 @@
     const shadow = host.attachShadow({ mode: 'closed' });
 
     const style = document.createElement('style');
-    style.textContent = `
+    style.textContent = paperStyle(host) + `
       .card {
-        width: 325px; background: #0f1217; color: #f3f5f8;
-        border: 1px solid #262e3a; border-radius: 12px; padding: 14px 16px;
+        width: min(325px, 80vw); overflow-wrap:anywhere; background: var(--paper); color: var(--ink);
+        border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
         font-family: system-ui, -apple-system, sans-serif;
         box-shadow: 0 12px 32px rgba(0,0,0,0.45);
       }
       .head { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
-      .brand { font-size:13px; font-weight:600; display:flex; align-items:center; gap:6px; }
-      .dot { width:8px; height:8px; border-radius:50%; background:#10b981; }
-      .close { background:none; border:none; color:#9aa4b2; cursor:pointer; font-size:16px; padding:0 4px; }
-      .desc { font-size:12.5px; color:#9aa4b2; margin:0 0 12px 0; line-height:1.45; }
-      .desc strong { color:#f3f5f8; }
+      .brand { font: 21px Georgia, serif; display:flex; align-items:center; gap:6px; }
+      .dot { width:8px; height:8px; border-radius:50%; background:var(--ink); }
+      .close { background:none; border:none; color:var(--muted); cursor:pointer; font-size:16px; padding:0 4px; }
+      .desc { font-size:12.5px; color:var(--muted); margin:0 0 12px 0; line-height:1.45; }
+      .desc strong { color:var(--ink); }
       .sub-row { display:flex; gap:6px; margin-bottom:10px; }
       .sub-row input {
-        flex:1; padding:6px 8px; border-radius:7px; border:1px solid #262e3a;
-        background:#13171e; color:#f3f5f8; font-size:12px;
+        flex:1; padding:6px 8px; border-radius:7px; border:1px solid var(--line);
+        background:var(--hover); color:var(--ink); font-size:12px;
       }
       .actions { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
       button.btn {
         padding:7px 11px; border-radius:8px; font-size:12px; font-weight:500;
-        cursor:pointer; border:1px solid #2a3340; background:#171c24; color:#f3f5f8;
+        cursor:pointer; border:1px solid var(--line); background:var(--hover); color:var(--ink);
       }
-      button.btn.primary { background:#10b981; border-color:#10b981; color:#07120e; font-weight:600; }
+      button.btn.primary { background:var(--ink); border-color:var(--ink); color:var(--paper); font-weight:600; }
     `;
 
     const card = document.createElement('div');
@@ -383,12 +392,12 @@
     const dot = document.createElement('span');
     dot.className = 'dot';
     brand.appendChild(dot);
-    brand.append('Aegis Vault');
+    brand.append('Aegis');
 
     const closeBtn = document.createElement('button');
     closeBtn.className = 'close';
     closeBtn.type = 'button';
-    closeBtn.setAttribute('aria-label', 'Close');
+    closeBtn.setAttribute('aria-label', tr('cancel'));
     closeBtn.textContent = '×';
 
     head.appendChild(brand);
@@ -406,12 +415,12 @@
     const dismissBtn = document.createElement('button');
     dismissBtn.className = 'btn dismiss';
     dismissBtn.type = 'button';
-    dismissBtn.textContent = 'Not now';
+    dismissBtn.textContent = tr('mute');
 
     const saveBtn = document.createElement('button');
     saveBtn.className = 'btn primary save';
     saveBtn.type = 'button';
-    saveBtn.textContent = 'Save';
+    saveBtn.textContent = tr('save');
 
     actionsEl.appendChild(dismissBtn);
     actionsEl.appendChild(saveBtn);
@@ -443,24 +452,19 @@
     closeBtn.addEventListener('click', dismissOnce);
     dismissBtn.addEventListener('click', muteSiteAndDismiss);
 
+    const cancel = document.createElement('button');
+    cancel.className = 'btn';
+    cancel.textContent = tr('cancel');
+    cancel.addEventListener('click', dismissOnce);
+    actionsEl.insertBefore(cancel, saveBtn);
+
     if (kind === 'password') {
       const siteStrong = document.createElement('strong');
       siteStrong.textContent = payload.title;
-      if (payload.isUpdate) {
-        saveBtn.textContent = 'Update';
-        if (payload.username) {
-          descEl.append('Update password for ', siteStrong, ` (${payload.username}) in your local Aegis vault?`);
-        } else {
-          descEl.append('Update password for ', siteStrong, ' in your local Aegis vault?');
-        }
-      } else if (payload.username) {
-        descEl.append('Save login for ', siteStrong, ` (${payload.username}) to your local Aegis vault?`);
-      } else {
-        descEl.append('Save password for ', siteStrong, ' to your local Aegis vault?');
-      }
-
+      if (payload.isUpdate) saveBtn.textContent = tr('update');
+      descEl.append(siteStrong, payload.username ? ' · ' + payload.username : '', ' — ', tr('password'));
       saveBtn.addEventListener('click', async () => {
-        saveBtn.textContent = 'Saving...';
+        saveBtn.textContent = '…';
         saveBtn.disabled = true;
         const res = await chrome.runtime.sendMessage({
           type: 'BRIDGE_SAVE',
@@ -469,11 +473,11 @@
           password: payload.password,
         });
         if (res?.ok) {
-          saveBtn.textContent = res.queued ? 'Waiting for sync' : 'Saved';
+          saveBtn.textContent = res.queued ? tr('pending') : tr('saved');
           setTimeout(remove, 900);
         } else {
           console.warn('[Aegis Vault] Save failed:', res);
-          saveBtn.textContent = res?.status === 423 ? 'Unlock Aegis first' : 'Failed';
+          saveBtn.textContent = res?.status === 423 ? tr('login_unlock') : tr('error');
           saveBtn.disabled = false;
         }
       });
@@ -481,24 +485,24 @@
       const last4 = (payload.number || '').replace(/\D/g, '').slice(-4);
       const cardStrong = document.createElement('strong');
       cardStrong.textContent = `•••• ${last4}`;
-      descEl.append('Save payment card ', cardStrong, ' to your local Aegis vault?');
+      descEl.append(tr('credit_cards'), ' · ', cardStrong);
 
-      saveBtn.textContent = 'Save Card';
+      saveBtn.textContent = tr('save');
       saveBtn.addEventListener('click', async () => {
-        saveBtn.textContent = 'Saving...';
+        saveBtn.textContent = '…';
         saveBtn.disabled = true;
         const res = await chrome.runtime.sendMessage({
           type: 'BRIDGE_SAVE_CARD',
-          title: payload.title || `Card •••• ${last4}`,
+          title: payload.title || `${tr('credit_cards')} •••• ${last4}`,
           number: payload.number,
           expiry: payload.expiry || '',
           cvv: payload.cvv || '',
         });
         if (res?.ok) {
-          saveBtn.textContent = res.queued ? 'Waiting for sync' : 'Card Saved';
+          saveBtn.textContent = res.queued ? tr('pending') : tr('saved');
           if (!payload.detectedSub) setTimeout(remove, 900);
         } else {
-          saveBtn.textContent = res?.status === 423 ? 'Unlock Aegis first' : 'Failed';
+          saveBtn.textContent = res?.status === 423 ? tr('login_unlock') : tr('error');
           saveBtn.disabled = false;
         }
       });
@@ -508,7 +512,7 @@
         subRow.className = 'sub-row';
         const costInput = document.createElement('input');
         costInput.type = 'text';
-        costInput.placeholder = 'Monthly cost';
+        costInput.placeholder = tr('monthly_cost');
         costInput.value = payload.detectedSub.cost || '';
         const curInput = document.createElement('input');
         curInput.type = 'text';
@@ -521,14 +525,14 @@
         const subBtn = document.createElement('button');
         subBtn.type = 'button';
         subBtn.className = 'btn';
-        subBtn.textContent = `+ Save ${payload.siteName} Sub`;
+        subBtn.textContent = `+ ${tr('subscriptions')} · ${payload.siteName}`;
         subBtn.addEventListener('click', async () => {
           const costVal = costInput.value.trim();
           if (!costVal) {
             costInput.focus();
             return;
           }
-          subBtn.textContent = 'Saving...';
+          subBtn.textContent = '…';
           subBtn.disabled = true;
           const res = await chrome.runtime.sendMessage({
             type: 'BRIDGE_SAVE_SUBSCRIPTION',
@@ -536,9 +540,9 @@
             cost: costVal,
             currency: curInput.value.trim().toUpperCase() || 'USD',
             renewalDate: nextMonthIsoDate(),
-            paymentMethod: last4 ? `Card •••• ${last4}` : '',
+            paymentMethod: last4 ? `${tr('credit_cards')} •••• ${last4}` : '',
           });
-          subBtn.textContent = res?.queued ? 'Waiting for sync' : res?.ok ? 'Sub Saved' : 'Failed';
+          subBtn.textContent = res?.queued ? tr('pending') : res?.ok ? tr('saved') : tr('error');
         });
         actionsEl.insertBefore(subBtn, saveBtn);
       }
@@ -649,7 +653,7 @@
       const rawCardNum = numberInput ? numberInput.value.replace(/\D/g, '') : '';
       if (rawCardNum.length >= 13 && rawCardNum.length <= 19) {
         const cardPayload = {
-          title: `Card •••• ${rawCardNum.slice(-4)}`,
+          title: `${tr('credit_cards')} •••• ${rawCardNum.slice(-4)}`,
           number: numberInput.value.trim(),
           expiry: expiryInput ? expiryInput.value.trim() : '',
           cvv: cvvInput ? cvvInput.value.trim() : '',

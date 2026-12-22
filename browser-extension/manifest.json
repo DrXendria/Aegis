@@ -39,6 +39,8 @@
         "https://*/*"
       ],
       "js": [
+        "locales.js",
+        "paper.js",
         "content.js"
       ],
       "run_at": "document_idle"

@@ -10,71 +10,71 @@
   <header class="header">
     <div class="brand">
       <img src="../icons/icon-48.png" alt="Aegis Vault" width="20" height="20">
-      <span>Aegis Vault</span>
+      <span>Aegis</span>
     </div>
     <div class="header-right">
-      <span id="status-pill" class="pill pill-muted">Checking...</span>
-      <button id="settings-btn" type="button" class="icon-btn" title="Pairing settings" aria-label="Pairing settings">
+      <span id="status-pill" class="pill pill-muted">…</span>
+      <button id="settings-btn" type="button" class="icon-btn" title="Aegis" aria-label="Aegis">
         &#9881;
       </button>
     </div>
   </header>
 
   <section id="pairing-panel" class="panel hidden">
-    <h2>Pair with Aegis Desktop</h2>
-    <p class="muted">Open Aegis Vault Desktop &rarr; <strong>Profile</strong> and copy your local pairing token.</p>
-    <input id="token-input" type="password" placeholder="Paste 32-character pairing token..." autocomplete="off">
+    <h2 data-i="pair"></h2>
+    <p class="muted">Aegis → <span data-i="settings"></span> → <span data-i="extension"></span> → <span data-i="token"></span></p>
+    <input id="token-input" type="password" data-placeholder="token" autocomplete="off">
     <div class="row">
-      <button id="save-token-btn" type="button" class="btn primary">Connect</button>
-      <button id="cancel-token-btn" type="button" class="btn">Cancel</button>
+      <button id="save-token-btn" type="button" class="btn primary" data-i="pair"></button>
+      <button id="cancel-token-btn" type="button" class="btn" data-i="cancel"></button>
     </div>
     <p id="pairing-error" class="error hidden"></p>
   </section>
 
   <main id="main-panel" class="main hidden">
     <div class="tabs">
-      <button id="tab-logins" type="button" class="tab active">Logins</button>
-      <button id="tab-cards" type="button" class="tab">Cards</button>
-      <button id="tab-sub" type="button" class="tab">+ Subscription</button>
+      <button id="tab-logins" type="button" class="tab active" data-i="passwords"></button>
+      <button id="tab-cards" type="button" class="tab" data-i="credit_cards"></button>
+      <button id="tab-sub" type="button" class="tab" data-i="subscriptions"></button>
     </div>
 
     <div id="view-logins">
       <div class="search-wrap">
-        <input id="search-input" type="search" placeholder="Search unlocked vault..." autocomplete="off">
+        <input id="search-input" type="search" data-placeholder="search_placeholder" autocomplete="off">
       </div>
       <div id="muted-bar" class="muted-bar hidden">
-        <span>Auto-save popup muted on this site</span>
-        <button id="unmute-btn" type="button" class="link-btn">Re-enable</button>
+        <span data-i="mute_state"></span>
+        <button id="unmute-btn" type="button" class="link-btn" data-i="unmute"></button>
       </div>
-      <div id="site-label" class="section-label">Matching this site</div>
+      <div id="site-label" class="section-label" data-i="site"></div>
       <div id="entries-list" class="entries"></div>
       <form id="add-login-form" class="add-login-form hidden">
-        <input id="add-login-site" type="text" placeholder="Site (e.g. github.com)" required>
-        <input id="add-login-user" type="text" placeholder="Username or email">
-        <input id="add-login-pass" type="password" placeholder="Password" required>
+        <input id="add-login-site" type="text" data-placeholder="site" required>
+        <input id="add-login-user" type="text" data-placeholder="username_email">
+        <input id="add-login-pass" type="password" data-placeholder="password" required>
         <div class="row">
-          <button id="add-login-save" type="submit" class="btn primary full">Save Login</button>
-          <button id="add-login-cancel" type="button" class="btn">Cancel</button>
+          <button id="add-login-save" type="submit" class="btn primary full" data-i="save"></button>
+          <button id="add-login-cancel" type="button" class="btn" data-i="cancel"></button>
         </div>
         <p id="add-login-msg" class="muted hidden"></p>
       </form>
       <div class="footer-bar">
         <div class="row">
-          <button id="add-login-toggle" type="button" class="btn">+ Add Login</button>
-          <button id="gen-btn" type="button" class="btn full">Generate Password</button>
+          <button id="add-login-toggle" type="button" class="btn" data-i="add_new"></button>
+          <button id="gen-btn" type="button" class="btn full" data-i="generate"></button>
         </div>
       </div>
     </div>
 
     <div id="view-cards" class="hidden">
-      <div class="section-label" style="padding-top: 10px;">Saved Payment Cards</div>
+      <div class="section-label" style="padding-top: 10px;" data-i="credit_cards"></div>
       <div id="cards-list" class="entries"></div>
     </div>
 
     <form id="view-sub" class="panel hidden">
-      <input id="sub-title" type="text" placeholder="Service (e.g. Netflix, Spotify)" required>
+      <input id="sub-title" type="text" data-placeholder="new_sub" required>
       <div class="row">
-        <input id="sub-cost" type="number" step="0.01" placeholder="Monthly cost" required>
+        <input id="sub-cost" type="number" step="0.01" data-placeholder="monthly_cost" required>
         <select id="sub-currency" class="select-input">
           <option value="USD">USD ($)</option>
           <option value="EUR">EUR (€)</option>
@@ -91,17 +91,23 @@
         </select>
       </div>
       <input id="sub-date" type="date">
-      <button id="sub-save-btn" type="submit" class="btn primary full">Save to Aegis Subscriptions</button>
+      <button id="sub-save-btn" type="submit" class="btn primary full" data-i="save"></button>
       <p id="sub-msg" class="muted hidden"></p>
     </form>
   </main>
 
   <section id="empty-state" class="panel hidden">
-    <h2 id="empty-title">Aegis Desktop is offline</h2>
-    <p id="empty-desc" class="muted">Launch Aegis Vault on your computer and unlock your vault to autofill passwords.</p>
-    <button id="retry-btn" type="button" class="btn primary full">Retry Connection</button>
+    <h2 id="empty-title" data-i="offline"></h2>
+    <p id="empty-desc" class="muted" data-i="login_desc_vault"></p>
+    <button id="retry-btn" type="button" class="btn primary full" data-i="retry"></button>
   </section>
 
+  <footer>
+    <select id="language"></select>
+    <select id="appearance"></select>
+  </footer>
+  <script src="../locales.js"></script>
+  <script src="../paper.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

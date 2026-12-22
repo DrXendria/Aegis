@@ -1,3 +1,5 @@
+const { t: tr, prefs } = globalThis.aegisPaper;
+let searchVersion = 0;
 const statusPill = document.getElementById('status-pill');
 const settingsBtn = document.getElementById('settings-btn');
 const pairingPanel = document.getElementById('pairing-panel');
@@ -124,7 +126,7 @@ function renderEntries(entries, emptyMessage) {
     const fillBtn = document.createElement('button');
     fillBtn.type = 'button';
     fillBtn.className = 'mini-btn fill';
-    fillBtn.textContent = 'Fill';
+    fillBtn.textContent = tr('fill');
     fillBtn.addEventListener('click', async () => {
       if (!currentTab?.id) return;
       try {
@@ -136,27 +138,27 @@ function renderEntries(entries, emptyMessage) {
           password: fresh.password,
         });
         if (!result?.ok) {
-          fillBtn.textContent = 'No matching field';
+          fillBtn.textContent = tr('no_match');
           return;
         }
-        fillBtn.textContent = 'Filled';
+        fillBtn.textContent = '✓';
         setTimeout(() => window.close(), 350);
       } catch {
-        fillBtn.textContent = 'Reload tab';
+        fillBtn.textContent = tr('reload');
       }
     });
 
     const copyBtn = document.createElement('button');
     copyBtn.type = 'button';
     copyBtn.className = 'mini-btn';
-    copyBtn.textContent = 'Copy';
+    copyBtn.textContent = tr('copy');
     copyBtn.addEventListener('click', async () => {
       const fresh = await currentItem(entry, 'password');
       if (fresh) await navigator.clipboard.writeText(fresh.password);
       else return;
-      copyBtn.textContent = 'Copied';
+      copyBtn.textContent = tr('toast_copied');
       setTimeout(() => {
-        copyBtn.textContent = 'Copy';
+        copyBtn.textContent = tr('copy');
       }, 1400);
     });
 
@@ -174,7 +176,7 @@ function renderCards(cards) {
   if (!cards || cards.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty-list';
-    empty.textContent = 'No credit cards saved in Aegis Vault yet.';
+    empty.textContent = tr('no_match');
     cardsList.appendChild(empty);
     return;
   }
@@ -204,7 +206,7 @@ function renderCards(cards) {
     const fillBtn = document.createElement('button');
     fillBtn.type = 'button';
     fillBtn.className = 'mini-btn fill';
-    fillBtn.textContent = 'Fill';
+    fillBtn.textContent = tr('fill');
     fillBtn.addEventListener('click', async () => {
       if (!currentTab?.id) return;
       try {
@@ -212,27 +214,27 @@ function renderCards(cards) {
         if (!fresh || (await chrome.tabs.get(currentTab.id)).url !== currentTab.url) return;
         const result = await chrome.tabs.sendMessage(currentTab.id, { type: 'AEGIS_FILL_CARD', card: fresh });
         if (!result?.ok) {
-          fillBtn.textContent = 'No matching field';
+          fillBtn.textContent = tr('no_match');
           return;
         }
-        fillBtn.textContent = 'Filled';
+        fillBtn.textContent = '✓';
         setTimeout(() => window.close(), 350);
       } catch {
-        fillBtn.textContent = 'Reload tab';
+        fillBtn.textContent = tr('reload');
       }
     });
 
     const copyBtn = document.createElement('button');
     copyBtn.type = 'button';
     copyBtn.className = 'mini-btn';
-    copyBtn.textContent = 'Copy';
+    copyBtn.textContent = tr('copy');
     copyBtn.addEventListener('click', async () => {
       const fresh = await currentItem(c, 'card');
       if (!fresh) return;
       await navigator.clipboard.writeText(fresh.number);
-      copyBtn.textContent = 'Copied';
+      copyBtn.textContent = tr('toast_copied');
       setTimeout(() => {
-        copyBtn.textContent = 'Copy';
+        copyBtn.textContent = tr('copy');
       }, 1400);
     });
 
@@ -245,45 +247,46 @@ function renderCards(cards) {
 }
 
 async function loadMatchingEntries() {
-  siteLabel.textContent = currentHost ? `Matching ${currentHost}` : 'Unlocked vault';
+  const version = ++searchVersion;
+  siteLabel.textContent = currentHost ? currentHost : tr('vault');
   const res = await chrome.runtime.sendMessage({
     type: 'BRIDGE_MATCH',
     host: currentHost,
   });
 
+  if (version !== searchVersion) return;
   if (res?.status === 401) {
-    setPill('Pair needed', 'pill-warn');
-    pairingError.textContent = 'Invalid pairing token. Copy the current token from Aegis Desktop → Profile.';
+    setPill(tr('pair'), 'pill-warn');
+    pairingError.textContent = tr('invalid') + ' · ' + tr('token');
     pairingError.classList.remove('hidden');
     showOnly(pairingPanel);
     return;
   }
 
   if (res?.status === 423) {
-    setPill('Locked', 'pill-warn');
-    emptyTitle.textContent = 'Vault is locked';
-    emptyDesc.textContent = 'Unlock your vault in Aegis Desktop, then click Retry.';
+    setPill(tr('locked'), 'pill-warn');
+    emptyTitle.textContent = tr('locked');
+    emptyDesc.textContent = tr('login_desc_vault');
     showOnly(emptyState);
     return;
   }
 
   if (!res?.ok) {
-    setPill('Offline', 'pill-muted');
-    emptyTitle.textContent = 'Aegis Desktop is offline';
-    emptyDesc.textContent = 'Launch Aegis Vault on your computer and unlock your vault to autofill passwords.';
+    setPill(tr('offline'), 'pill-muted');
+    emptyTitle.textContent = tr('offline');
+    emptyDesc.textContent = tr('login_desc_vault');
     showOnly(emptyState);
     return;
   }
 
-  setPill(res.offline ? 'Offline Ready' : 'Unlocked', 'pill-ok');
+  setPill(res.offline ? tr('offline') : tr('unlocked'), 'pill-ok');
   showOnly(mainPanel);
   await refreshMutedState();
+  if (version !== searchVersion) return;
   const total = res.data?.total ?? 0;
   renderEntries(
     (res.data?.entries || []).map(item => ({ ...item, accountId: res.data.accountId })),
-    currentHost
-      ? `No saved logins matched "${currentHost}" (${total} password${total === 1 ? '' : 's'} synced). Use search above to pick any entry.`
-      : `Use search above to find a saved login (${total} synced).`
+    [currentHost, tr('no_match'), tr('passwords') + ' (' + total + ')'].filter(Boolean).join(' · ')
   );
 }
 
@@ -305,6 +308,7 @@ async function refreshMutedState() {
 
 async function loadCards() {
   const res = await chrome.runtime.sendMessage({ type: 'BRIDGE_CARDS' });
+  if (!res?.ok) { cardsList.replaceChildren(); await init(); return; }
   if (res?.ok) {
     renderCards((res.data?.cards || []).map(item => ({ ...item, accountId: res.data.accountId })));
   }
@@ -345,13 +349,13 @@ async function init() {
 
   if (!tokenRes?.token) {
     if (!health?.ok) {
-      setPill('Offline', 'pill-muted');
-      emptyTitle.textContent = 'Aegis Desktop is offline';
-      emptyDesc.textContent = 'Start Aegis Vault on your computer once to pair your browser.';
+      setPill(tr('offline'), 'pill-muted');
+      emptyTitle.textContent = tr('offline');
+      emptyDesc.textContent = tr('login_desc_vault');
       showOnly(emptyState);
       return;
     }
-    setPill('Pair needed', 'pill-warn');
+    setPill(tr('pair'), 'pill-warn');
     pairingError.classList.add('hidden');
     showOnly(pairingPanel);
     return;
@@ -359,27 +363,27 @@ async function init() {
 
   if (!health?.ok) {
     if (health?.offlineAvailable) {
-      setPill('Offline Ready', 'pill-ok');
+      setPill(tr('offline'), 'pill-ok');
       await loadMatchingEntries();
       return;
     }
-    setPill('Offline', 'pill-muted');
-    emptyTitle.textContent = 'Aegis Desktop is offline';
-    emptyDesc.textContent = 'Open Aegis Vault once to sync your encrypted offline cache.';
+    setPill(tr('offline'), 'pill-muted');
+    emptyTitle.textContent = tr('offline');
+    emptyDesc.textContent = tr('login_desc_vault');
     showOnly(emptyState);
     return;
   }
 
   if (!health.data?.unlocked) {
-    setPill('Locked', 'pill-warn');
-    emptyTitle.textContent = 'Vault is locked';
-    emptyDesc.textContent = 'Enter your Master Password in Aegis Desktop to enable autofill.';
+    setPill(tr('locked'), 'pill-warn');
+    emptyTitle.textContent = tr('locked');
+    emptyDesc.textContent = tr('login_desc_vault');
     showOnly(emptyState);
     return;
   }
 
   await loadMatchingEntries();
-  if (health.pendingSyncCount) setPill(`${health.pendingSyncCount} pending sync`, 'pill-warn');
+  if (health.pendingSyncCount) setPill(`${health.pendingSyncCount} · ${tr('pending')}`, 'pill-warn');
 }
 
 tabLogins.addEventListener('click', () => switchTab('logins'));
@@ -395,7 +399,7 @@ tabSub.addEventListener('click', async () => {
 viewSub.addEventListener('submit', async (e) => {
   e.preventDefault();
   subSaveBtn.disabled = true;
-  subSaveBtn.textContent = 'Saving...';
+  subSaveBtn.textContent = '…';
   subMsg.classList.add('hidden');
   const res = await chrome.runtime.sendMessage({
     type: 'BRIDGE_SAVE_SUBSCRIPTION',
@@ -405,8 +409,8 @@ viewSub.addEventListener('submit', async (e) => {
     renewalDate: subDate.value || '',
   });
   subSaveBtn.disabled = false;
-  subSaveBtn.textContent = 'Save to Aegis Subscriptions';
-  subMsg.textContent = res?.queued ? 'Waiting for desktop sync' : res?.ok ? 'Saved to Aegis Subscriptions!' : 'Could not save subscription.';
+  subSaveBtn.textContent = tr('save');
+  subMsg.textContent = res?.queued ? tr('pending') : res?.ok ? tr('saved') : tr('error');
   subMsg.classList.remove('hidden');
 });
 
@@ -424,11 +428,17 @@ cancelTokenBtn.addEventListener('click', async () => {
 saveTokenBtn.addEventListener('click', async () => {
   const token = tokenInput.value.trim();
   if (token.length < 16) {
-    pairingError.textContent = 'Please paste the full pairing token from Aegis Desktop.';
+    pairingError.textContent = tr('token');
     pairingError.classList.remove('hidden');
     return;
   }
-  await chrome.runtime.sendMessage({ type: 'SET_TOKEN', token });
+  const paired = await chrome.runtime.sendMessage({ type: 'SET_TOKEN', token });
+  if (!paired?.ok) {
+    pairingError.textContent = tr('pending') + ' · ' + tr('retry');
+    pairingError.classList.remove('hidden');
+    return;
+  }
+  tokenInput.value = '';
   await init();
 });
 
@@ -437,15 +447,22 @@ retryBtn.addEventListener('click', async () => {
 });
 
 searchInput.addEventListener('input', async () => {
+  const version = ++searchVersion;
   const q = searchInput.value.trim();
   if (!q) {
     await loadMatchingEntries();
     return;
   }
-  siteLabel.textContent = `Search results for "${q}"`;
+  siteLabel.textContent = q;
   const res = await chrome.runtime.sendMessage({ type: 'BRIDGE_SEARCH', query: q });
+  if (version !== searchVersion) return;
+  if (!res?.ok) {
+    entriesList.replaceChildren();
+    await init();
+    return;
+  }
   if (res?.ok) {
-    renderEntries((res.data?.entries || []).map(item => ({ ...item, accountId: res.data.accountId })), `No entries matching "${q}".`);
+    renderEntries((res.data?.entries || []).map(item => ({ ...item, accountId: res.data.accountId })), tr('no_match'));
   }
 });
 
@@ -454,6 +471,7 @@ genBtn.addEventListener('click', async () => {
   await navigator.clipboard.writeText(pw);
   if (currentTab?.id) {
     try {
+      if ((await chrome.tabs.get(currentTab.id)).url !== currentTab.url) return;
       await chrome.tabs.sendMessage(currentTab.id, {
         type: 'AEGIS_FILL_PASSWORD',
         password: pw,
@@ -462,9 +480,9 @@ genBtn.addEventListener('click', async () => {
       // No password field on current tab
     }
   }
-  genBtn.textContent = 'Copied!';
+  genBtn.textContent = tr('toast_copied');
   setTimeout(() => {
-    genBtn.textContent = 'Generate Password';
+    genBtn.textContent = tr('generate');
   }, 1500);
 });
 
@@ -502,7 +520,7 @@ addLoginForm.addEventListener('submit', async (e) => {
   if (!title || !password) return;
 
   addLoginSave.disabled = true;
-  addLoginSave.textContent = 'Saving...';
+  addLoginSave.textContent = '…';
   addLoginMsg.classList.add('hidden');
 
   const res = await chrome.runtime.sendMessage({
@@ -513,16 +531,47 @@ addLoginForm.addEventListener('submit', async (e) => {
   });
 
   addLoginSave.disabled = false;
-  addLoginSave.textContent = 'Save Login';
+  addLoginSave.textContent = tr('save');
 
   if (res?.ok) {
     addLoginForm.classList.add('hidden');
     await loadMatchingEntries();
-    if (res.queued) setPill('Waiting for sync', 'pill-warn');
+    if (res.queued) setPill(tr('pending'), 'pill-warn');
   } else {
-    addLoginMsg.textContent = res?.status === 423 ? 'Unlock Aegis Desktop first.' : 'Could not save login.';
+    addLoginMsg.textContent = res?.status === 423 ? tr('login_unlock') : tr('error');
     addLoginMsg.classList.remove('hidden');
   }
 });
 
-init();
+globalThis.aegisPaper.ready.then(() => {
+  const {lang, dir, theme} = globalThis.aegisPaper;
+  Object.assign(document.documentElement, {lang, dir});
+  document.documentElement.dataset.theme = theme;
+  for (const el of document.querySelectorAll('[data-i]')) el.textContent = tr(el.dataset.i);
+  for (const el of document.querySelectorAll('[data-placeholder]')) {
+    el.placeholder = tr(el.dataset.placeholder);
+    el.setAttribute('aria-label', el.placeholder);
+  }
+  settingsBtn.title = tr('pair');
+  settingsBtn.setAttribute('aria-label', tr('pair'));
+  for (const [key, values] of Object.entries({
+    appearance: ['system','light','dark'], language: ['system', ...Object.keys(globalThis.aegisLocales)]
+  })) {
+    const el = document.getElementById(key);
+    el.setAttribute('aria-label', tr(key === 'language' ? 'language' : 'theme'));
+    for (const val of values) {
+      const label = key === 'language' && val !== 'system'
+        ? new Intl.DisplayNames([val], {type:'language'}).of(val) : tr(val);
+      el.add(new Option(label, val));
+    }
+    el.value = prefs[key];
+    el.onchange = async () => {
+      await chrome.storage.local.set({ [key]: el.value });
+      location.reload();
+    };
+  }
+  return init();
+}).catch(() => {
+  showOnly(emptyState);
+  emptyTitle.textContent = tr('error');
+});
