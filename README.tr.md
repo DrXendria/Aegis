@@ -124,7 +124,7 @@ sequenceDiagram
         App->>Disk: Mevcut dosyayı .bak yap, .tmp yaz -> atomik rename
     end
 
-    Note over Disk: Her 14 günde bir otomatik şifreli yedek<br/>Documents/Aegis-Backups/aegis-auto-backup-YYYY-MM-DD.json
+    Note over Disk: Her 14 günde bir otomatik şifreli yedek<br/>Documents/Aegis-Backups/aegis-ACCOUNT-TIMESTAMP-UUID.json
 ```
 
 ### Kriptografik Garantiler
@@ -143,7 +143,7 @@ sequenceDiagram
 - **Tasarım Gereği Çevrimdışı:** Bulut sunucusu, API anahtarı veya ele geçirilecek hesap yok. Çoklu cihaz senkronu isterseniz şifreli `.aegis` dosyanızı Syncthing, Nextcloud veya USB ile kendiniz taşıyabilirsiniz.
 - **Tarayıcı Eklentisi (Opera GX / Chrome / Brave / Edge / Firefox):** Eşleştirme anahtarlı yerel `127.0.0.1` köprüsü üzerinden %100 çevrimdışı Otomatik Doldurma (Autofill) ve Otomatik Kaydetme (Auto-Save).
 - **Tam Hesap & Kasa Yönetimi:** E-posta değiştirme, 1. katman hesap şifresi değiştirme, 2. katman Ana Şifre değiştirme (atomik yeniden şifreleme ile) ve yerel hesabı/kasayı kalıcı silme.
-- **Tek Tıkla Geçiş:** Google Chrome (`.csv`), Bitwarden (`.csv` / `.json`), LastPass (`.csv`) ve önceki Aegis v2 şifreli yedeklerinden (`.json`) doğrudan içe aktarma.
+- **Tek Tıkla Geçiş:** Google Chrome (`.csv`), Bitwarden (`.csv` / `.json`), LastPass (`.csv`) ve Aegis v2 ve v3 şifreli yedeklerinden (`.json`) doğrudan içe aktarma.
 - **Dahili 2FA / TOTP Authenticator:** Her giriş kaydının içinde %100 çevrimdışı 6 haneli RFC 6238 TOTP kod üretimi (Base32 veya `otpauth://` destekli), canlı geri sayım ve 30 sn pano temizliği.
 - **Kasa Güvenlik Sağlığı & Otomatik Kilit:** Zayıf, tekrar kullanılan ve 90+ günlük eski şifreler için %100 yerel güvenlik denetimi, ayarlanabilir hareketsizlik kilidi ve çevrimdışı 120-bit Kurtarma Anahtarı + Acil Durum Kartı.
 - **Kartlar, Notlar & Abonelikler:** Maskeli kart bilgileri, şifreli notlar ve dil bazlı sıralanan 32 çevrimdışı para biriminde net toplamlı abonelik takibi.
@@ -205,3 +205,5 @@ npm run tauri build
 
 [DrXendria](https://github.com/DrXendria) tarafından [GNU Genel Kamu Lisansı v3.0 (GPL-3.0)](LICENSE) altında yayınlanmıştır.
 Hata bildirimleri ve pull request'ler her zaman açıktır.
+
+[Local storage, recovery and validation (Türkçe)](ARCHITECTURE.md)

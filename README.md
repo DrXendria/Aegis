@@ -124,7 +124,7 @@ sequenceDiagram
         App->>Disk: Copy current -> .bak, write .tmp -> atomic rename
     end
 
-    Note over Disk: Automatic encrypted backup every 14 days<br/>Documents/Aegis-Backups/aegis-auto-backup-YYYY-MM-DD.json
+    Note over Disk: Automatic encrypted backup every 14 days<br/>Documents/Aegis-Backups/aegis-ACCOUNT-TIMESTAMP-UUID.json
 ```
 
 ### Cryptographic Guarantees
@@ -141,9 +141,9 @@ sequenceDiagram
 ## Features
 
 - **Offline by Design:** Zero cloud servers, zero API keys, zero accounts to breach. Sync across devices on your own terms via Syncthing, Nextcloud, USB, or encrypted backups.
-- **Browser Extension (Opera GX / Chrome / Brave / Edge / Firefox):** 100% local Autofill and Auto-Save via a pairing-token authenticated `127.0.0.1` bridge—credentials stay in RAM only while unlocked and never touch the internet.
+- **Browser Extension (Opera GX / Chrome / Brave / Edge / Firefox):** 100% local Autofill and Auto-Save via a pairing-token authenticated `127.0.0.1` bridge. See the [local cache limits](SECURITY.md).
 - **Full Local Account Management:** Change email, Layer-1 account password, Layer-2 Master Password (with atomic vault re-encryption), or permanently delete your local profile and vault.
-- **One-Click Migration:** Import directly from Google Chrome (`.csv`), Bitwarden (`.csv` / `.json`), LastPass (`.csv`), or previous Aegis v2 encrypted backups (`.json`).
+- **One-Click Migration:** Import directly from Google Chrome (`.csv`), Bitwarden (`.csv` / `.json`), LastPass (`.csv`), or Aegis v2 and v3 encrypted backups (`.json`).
 - **Built-in 2FA / TOTP Authenticator:** Generate 6-digit RFC 6238 TOTP codes 100% offline inside any login entry (supports Base32 secrets and `otpauth://` URIs) with live countdown and 30s clipboard auto-clear.
 - **Vault Security Health & Auto-Lock:** 100% local audit for weak, reused, and 90+ day aged passwords, plus configurable inactivity auto-lock and an offline 120-bit Recovery Key with printable Emergency Kit.
 - **Cards, Notes & Subscriptions:** Masked payment cards, encrypted notes, and recurring subscription tracking across 32 offline currencies with language-prioritized currency ordering and exact per-currency totals.
@@ -205,3 +205,5 @@ npm run tauri build
 
 Released under the [GNU General Public License v3.0](LICENSE) by [DrXendria](https://github.com/DrXendria).
 Issues and pull requests are welcome.
+
+[Local storage, recovery and validation (Türkçe)](ARCHITECTURE.md)

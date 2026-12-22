@@ -17,8 +17,15 @@ Aegis Vault is designed as a **100% local, zero-knowledge** desktop password man
   - **Layer 1 (Profile Password):** Verified locally against `accounts.json` using PBKDF2-SHA256 (600,000 iterations, 128-bit random salt, constant-time comparison).
   - **Layer 2 (Vault Password):** Derives a 256-bit AES-GCM key via PBKDF2-SHA256 (600,000 iterations) to encrypt all vault entries, TOTP secrets, payment cards, and notes with a unique 96-bit random IV per record.
 - **Offline Recovery Key:** A 120-bit cryptographic key wraps the vault key locally using PBKDF2-SHA256 + AES-256-GCM. The plaintext Recovery Key is never written to disk.
-- **Authenticated Local Browser Bridge:** Listens strictly on `127.0.0.1:41937`, requires a 32-character `X-Aegis-Token` (stored with `0600` permissions on Unix), enforces strict `chrome-extension://` and `moz-extension://` CORS origins, and clears unlocked RAM state on lock or exit.
-- **Inactivity Auto-Lock & Clipboard Hygiene:** Automatically locks the vault after configurable inactivity and clears copied secrets from the clipboard after 30 seconds.
+## Local backend changes pending release
+
+The desktop bridge listens on loopback at `127.0.0.1:41937`. The optional native host forwards requests to this same endpoint. The app stores the pairing token in the OS credential store when available. If unavailable, the app reuses an existing legacy token or creates a session-only token. Re-pairing may be required after a restart.
+
+The extension stores its pairing token locally in the browser profile. It keeps encrypted pending writes between sessions. The token also protects the queue, so access to the whole profile can expose both. A lock response invalidates the session snapshot. If the app disappears without a response, offline access can continue for up to 15 minutes after the last authorized snapshot. Protect the browser profile and the OS session.
+
+The vault uses WebCrypto in the webview. Decrypted records can exist in app and bridge memory while unlocked. Account metadata, filenames and local vault categories can be visible on disk. Snapshots, rollback files and old backups may retain previous data after edits or password changes. The app attempts to clear an unchanged clipboard copy after 30 seconds when read access is available. Clipboard history and external clipboard managers are outside its control.
+
+The old localStorage master password is removed at startup. Mobile users must unlock with their master password to enroll a device key again. The iOS integration uses a prerelease [keystore plugin](https://github.com/impierce/tauri-plugin-keystore) and needs physical device validation before release.
 
 ## Verifying Release Integrity
 
