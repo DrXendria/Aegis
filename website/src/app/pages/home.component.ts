@@ -1,3 +1,5 @@
+import { ThemeService } from '../services/theme.service';
+import { extensionZip, extensionVersion } from '../../releases';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AnalyticsService } from '../services/analytics.service';
@@ -48,44 +50,9 @@ import { getPkgInstallCopy } from './pkg-install.data';
           </p>
         </div>
 
-        <div class="vault-preview card" aria-label="Aegis Vault interface preview">
-          <div class="window-bar">
-            <span class="dot"></span>
-            <span class="dot"></span>
-            <span class="dot"></span>
-            <span class="window-title">Aegis Vault — Local</span>
-          </div>
-          <div class="window-body">
-            <div class="preview-search">{{ i18n.t().preview_search }}</div>
-            <div class="preview-list">
-              <div class="preview-row">
-                <div>
-                  <strong>GitHub</strong>
-                  <span>xyz&#64;example.com</span>
-                </div>
-                <code>••••••••••••</code>
-              </div>
-              <div class="preview-row">
-                <div>
-                  <strong>Proton Mail</strong>
-                  <span>personal&#64;pm.me</span>
-                </div>
-                <code>••••••••••••</code>
-              </div>
-              <div class="preview-row">
-                <div>
-                  <strong>DigitalOcean</strong>
-                  <span>ops&#64;studio.dev</span>
-                </div>
-                <code>••••••••••••</code>
-              </div>
-            </div>
-            <div class="preview-footer">
-              <span><span class="status-dot" style="display:inline-block;margin-right:6px;"></span>vault_local.aegis</span>
-              <span>AES-256-GCM</span>
-            </div>
-          </div>
-        </div>
+        <a class="vault-preview card" [href]="preview()" target="_blank" rel="noopener">
+          <img [src]="preview()" width="800" height="600" alt="Aegis Vault · Paper" fetchpriority="high">
+        </a>
       </div>
     </section>
 
@@ -129,7 +96,7 @@ import { getPkgInstallCopy } from './pkg-install.data';
                 <span class="rec-tag">{{ i18n.t().your_os }}</span>
               }
             </div>
-            <p>Apple Silicon (M1–M4)</p>
+            <p>Apple Silicon</p>
             <div class="asset-list">
               @for (asset of assetsByOs('macos'); track asset.filename) {
                 <a [href]="asset.url" (click)="onDownload(asset)" class="asset-btn">
@@ -205,6 +172,9 @@ import { getPkgInstallCopy } from './pkg-install.data';
               (click)="onExtensionInstall('firefox-amo')"
             >
               {{ extCopy().firefoxCta }}
+            </a>
+            <a [href]="extensionZip" class="btn ext-btn" (click)="onExtensionInstall('github-zip')">
+              Chromium · ZIP v{{ extensionVersion }}
             </a>
             <span class="ext-store-note">{{ extCopy().storeNote }}</span>
           </div>
@@ -346,71 +316,7 @@ import { getPkgInstallCopy } from './pkg-install.data';
       overflow: hidden;
       box-shadow: var(--preview-shadow);
     }
-    .window-bar {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      padding: 12px 16px;
-      background: var(--bg-subtle);
-      border-bottom: 1px solid var(--border);
-    }
-    .window-bar .dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: var(--border-strong);
-    }
-    .window-title {
-      margin-left: 8px;
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-    .window-body {
-      padding: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .preview-search {
-      padding: 10px 12px;
-      border-radius: var(--radius-sm);
-      background: var(--bg);
-      border: 1px solid var(--border);
-      font-size: 13px;
-      color: var(--text-faint);
-    }
-    .preview-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .preview-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 11px 12px;
-      border-radius: var(--radius-sm);
-      background: rgba(255, 255, 255, 0.02);
-      border: 1px solid var(--border);
-    }
-    .preview-row strong {
-      display: block;
-      font-size: 13.5px;
-      font-weight: 500;
-    }
-    .preview-row span {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-    .preview-footer {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11.5px;
-      color: var(--text-faint);
-      padding-top: 6px;
-      border-top: 1px solid var(--border);
-      font-family: ui-monospace, monospace;
-    }
+    .vault-preview img { display:block; width:100%; height:auto; }
 
     /* Downloads */
     .section-head-row {
@@ -572,6 +478,10 @@ export class HomeComponent implements OnInit {
   private readonly analytics = inject(AnalyticsService);
   readonly i18n = inject(I18nService);
 
+  private readonly theme = inject(ThemeService);
+  readonly preview = computed(() => '/paper-' + (this.i18n.lang() === 'tr' ? 'tr' : 'en') + '-' + this.theme.theme() + '.png');
+  readonly extensionZip = extensionZip;
+  readonly extensionVersion = extensionVersion;
   readonly release = this.releaseService.release;
   readonly detectedOs = this.releaseService.detectedOs;
   readonly installNotes = computed(() => getInstallNotes(this.i18n.lang()));
@@ -658,7 +568,8 @@ export class HomeComponent implements OnInit {
   });
 
   assetsByOs(os: OsPlatform) {
-    return this.release().assets.filter((a) => a.platform === os);
+    const matches = this.release().assets.filter(a => a.platform === os);
+    return matches.length ? matches : [this.releaseService.primaryAssetFor(os)];
   }
 
   ngOnInit(): void {

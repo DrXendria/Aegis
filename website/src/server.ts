@@ -1,3 +1,4 @@
+import { buildFallbackRelease, GITHUB_REPO, FALLBACK_VERSION, desktopTag, type ReleaseInfo as ReleasePayload, type ReleaseAsset } from './releases';
 import {
   AngularNodeAppEngine,
   createNodeRequestHandler,
@@ -20,83 +21,7 @@ const angularApp = new AngularNodeAppEngine({
   ],
 });
 
-const GITHUB_REPO = 'DrXendria/Aegis';
-const FALLBACK_VERSION = '0.5.0';
 const CACHE_TTL_MS = 15 * 60 * 1000;
-
-interface ReleaseAsset {
-  platform: 'windows' | 'macos' | 'linux';
-  label: string;
-  format: string;
-  filename: string;
-  url: string;
-}
-
-interface ReleasePayload {
-  version: string;
-  tag: string;
-  publishedAt: string;
-  releaseUrl: string;
-  source: 'github' | 'fallback';
-  assets: ReleaseAsset[];
-}
-
-function buildFallbackRelease(version = FALLBACK_VERSION): ReleasePayload {
-  const tag = `v${version}`;
-  const base = `https://github.com/${GITHUB_REPO}/releases/download/${tag}`;
-  return {
-    version,
-    tag,
-    publishedAt: new Date().toISOString(),
-    releaseUrl: `https://github.com/${GITHUB_REPO}/releases/tag/${tag}`,
-    source: 'fallback',
-    assets: [
-      {
-        platform: 'windows',
-        label: 'Windows Installer',
-        format: '.exe',
-        filename: `Aegis_${version}_x64-setup.exe`,
-        url: `${base}/Aegis_${version}_x64-setup.exe`,
-      },
-      {
-        platform: 'windows',
-        label: 'Windows MSI',
-        format: '.msi',
-        filename: `Aegis_${version}_x64_en-US.msi`,
-        url: `${base}/Aegis_${version}_x64_en-US.msi`,
-      },
-      {
-        platform: 'macos',
-        label: 'macOS (Apple Silicon)',
-        format: '.dmg',
-        filename: `Aegis_${version}_aarch64.dmg`,
-        url: `${base}/Aegis_${version}_aarch64.dmg`,
-      },
-      {
-        platform: 'linux',
-        label: 'Linux Portable',
-        format: '.AppImage',
-        filename: `Aegis_${version}_amd64.AppImage`,
-        url: `${base}/Aegis_${version}_amd64.AppImage`,
-      },
-      {
-        platform: 'linux',
-        label: 'Debian / Ubuntu',
-        format: '.deb',
-        filename: `Aegis_${version}_amd64.deb`,
-        url: `${base}/Aegis_${version}_amd64.deb`,
-      },
-      {
-        platform: 'linux',
-        label: 'Fedora / RHEL',
-        format: '.rpm',
-        filename: `Aegis-${version}-1.x86_64.rpm`,
-        url: `${base}/Aegis-${version}-1.x86_64.rpm`,
-      },
-    ],
-  };
-}
-
 let cachedRelease: { data: ReleasePayload; expiresAt: number } | null = null;
 
 function classifyAsset(name: string): Pick<ReleaseAsset, 'platform' | 'label' | 'format'> | null {
@@ -247,7 +172,7 @@ app.get('/api/stats', async (req, res) => {
     const payload: StatsPayload = {
       totalDownloads,
       byPlatform,
-      latestVersion: (releasesRaw[0]?.tag_name || `v${FALLBACK_VERSION}`).replace(/^v/i, ''),
+      latestVersion: (releasesRaw.find(r=>desktopTag.test(r.tag_name ?? ''))?.tag_name || `v${FALLBACK_VERSION}`).replace(/^v/i, ''),
       releasesCount: releasesRaw.length,
       releases,
       updatedAt: new Date().toISOString(),
@@ -283,7 +208,7 @@ app.get('/api/latest-release', async (_req, res) => {
 
   try {
     const response = await fetch(
-      `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
+      `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=30`,
       {
         headers: {
           Accept: 'application/vnd.github+json',
@@ -297,14 +222,18 @@ app.get('/api/latest-release', async (_req, res) => {
       throw new Error(`GitHub API HTTP ${response.status}`);
     }
 
-    const json = (await response.json()) as {
+    const releases = (await response.json()) as Array<{
+      draft?: boolean;
+      prerelease?: boolean;
       tag_name?: string;
       published_at?: string;
       html_url?: string;
       assets?: Array<{ name: string; browser_download_url: string }>;
-    };
-
-    const tag = json.tag_name || `v${FALLBACK_VERSION}`;
+    }>;
+    const json = releases.find(r => !r.draft && !r.prerelease && desktopTag.test(r.tag_name ?? '') &&
+      r.assets?.some(a => classifyAsset(a.name)));
+    if (!json?.tag_name) throw new Error('No desktop release');
+    const tag = json.tag_name;
     const version = tag.replace(/^v/i, '');
     const parsedAssets: ReleaseAsset[] = (json.assets || [])
       .map((a) => {

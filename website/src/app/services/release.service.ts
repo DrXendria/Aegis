@@ -2,76 +2,11 @@ import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable, PLATFORM_ID, signal } from '@angular/core';
 
-export type OsPlatform = 'windows' | 'macos' | 'linux';
+import { buildFallbackRelease, type ReleaseInfo, type ReleaseAsset } from '../../releases';
+export type { ReleaseInfo, ReleaseAsset } from '../../releases';
+export type OsPlatform = ReleaseAsset['platform'];
 
-export interface ReleaseAsset {
-  platform: OsPlatform;
-  label: string;
-  format: string;
-  filename: string;
-  url: string;
-}
-
-export interface ReleaseInfo {
-  version: string;
-  tag: string;
-  publishedAt: string;
-  releaseUrl: string;
-  source: 'github' | 'fallback';
-  assets: ReleaseAsset[];
-}
-
-const DEFAULT_RELEASE: ReleaseInfo = {
-  version: '0.2.2',
-  tag: 'v0.2.2',
-  publishedAt: '2026-11-26T00:00:00Z',
-  releaseUrl: 'https://github.com/DrXendria/Aegis/releases/tag/v0.2.2',
-  source: 'fallback',
-  assets: [
-    {
-      platform: 'windows',
-      label: 'Windows Installer',
-      format: '.exe',
-      filename: 'Aegis_0.2.2_x64-setup.exe',
-      url: 'https://github.com/DrXendria/Aegis/releases/download/v0.2.2/Aegis_0.2.2_x64-setup.exe',
-    },
-    {
-      platform: 'windows',
-      label: 'Windows MSI',
-      format: '.msi',
-      filename: 'Aegis_0.2.2_x64_en-US.msi',
-      url: 'https://github.com/DrXendria/Aegis/releases/download/v0.2.2/Aegis_0.2.2_x64_en-US.msi',
-    },
-    {
-      platform: 'macos',
-      label: 'macOS (Apple Silicon)',
-      format: '.dmg',
-      filename: 'Aegis_0.2.2_aarch64.dmg',
-      url: 'https://github.com/DrXendria/Aegis/releases/download/v0.2.2/Aegis_0.2.2_aarch64.dmg',
-    },
-    {
-      platform: 'linux',
-      label: 'Linux Portable',
-      format: '.AppImage',
-      filename: 'Aegis_0.2.2_amd64.AppImage',
-      url: 'https://github.com/DrXendria/Aegis/releases/download/v0.2.2/Aegis_0.2.2_amd64.AppImage',
-    },
-    {
-      platform: 'linux',
-      label: 'Debian / Ubuntu',
-      format: '.deb',
-      filename: 'Aegis_0.2.2_amd64.deb',
-      url: 'https://github.com/DrXendria/Aegis/releases/download/v0.2.2/Aegis_0.2.2_amd64.deb',
-    },
-    {
-      platform: 'linux',
-      label: 'Fedora / RHEL',
-      format: '.rpm',
-      filename: 'Aegis-0.2.2-1.x86_64.rpm',
-      url: 'https://github.com/DrXendria/Aegis/releases/download/v0.2.2/Aegis-0.2.2-1.x86_64.rpm',
-    },
-  ],
-};
+const DEFAULT_RELEASE = buildFallbackRelease();
 
 @Injectable({ providedIn: 'root' })
 export class ReleaseService {
@@ -105,7 +40,7 @@ export class ReleaseService {
 
   primaryAssetFor(os: OsPlatform): ReleaseAsset {
     const assets = this.release().assets;
-    return assets.find((a) => a.platform === os) || assets[0];
+    return assets.find(a => a.platform === os) ?? DEFAULT_RELEASE.assets.find(a => a.platform === os)!;
   }
 
   private detectBrowserOs(): OsPlatform {

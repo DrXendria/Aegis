@@ -4,7 +4,8 @@
 
 | Version | Supported |
 | :--- | :---: |
-| `v0.5.x` (latest) | Yes |
+| `v0.6.x` (latest) | Yes |
+| `v0.5.x` | Yes |
 | `v0.4.x` | Security fixes only |
 | `< v0.4.0` | No |
 
@@ -16,8 +17,8 @@ Aegis Vault is designed as a **100% local, zero-knowledge** desktop password man
 - **Two-Layer Local Isolation:**
   - **Layer 1 (Profile Password):** Verified locally against `accounts.json` using PBKDF2-SHA256 (600,000 iterations, 128-bit random salt, constant-time comparison).
   - **Layer 2 (Vault Password):** Derives a 256-bit AES-GCM key via PBKDF2-SHA256 (600,000 iterations) to encrypt all vault entries, TOTP secrets, payment cards, and notes with a unique 96-bit random IV per record.
-- **Offline Recovery Key:** A 120-bit cryptographic key wraps the vault key locally using PBKDF2-SHA256 + AES-256-GCM. The plaintext Recovery Key is never written to disk.
-## Local backend changes pending release
+- **Offline Recovery Key:** A 120-bit cryptographic key wraps the vault key locally using PBKDF2-SHA256 + AES-256-GCM. Downloading the optional emergency kit writes the recovery key in plain text. Keep the file offline and private.
+## Local backend in v0.6.0
 
 The desktop bridge listens on loopback at `127.0.0.1:41937`. The optional native host forwards requests to this same endpoint. The app stores the pairing token in the OS credential store when available. If unavailable, the app reuses an existing legacy token or creates a session-only token. Re-pairing may be required after a restart.
 
@@ -29,7 +30,7 @@ The old localStorage master password is removed at startup. Mobile users must un
 
 ## Verifying Release Integrity
 
-Every GitHub Release includes a `SHA256SUMS.txt` file containing SHA-256 hashes for all desktop installers (`.exe`, `.msi`, `.dmg`, `.AppImage`, `.deb`, `.rpm`).
+A completed desktop release includes a `SHA256SUMS.txt` file containing SHA-256 hashes for all desktop installers (`.exe`, `.msi`, `.dmg`, `.AppImage`, `.deb`, `.rpm`).
 
 ```bash
 # Linux / macOS
@@ -38,7 +39,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 
 ```powershell
 # Windows (PowerShell)
-Get-FileHash .\Aegis_0.5.0_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Aegis_0.6.0_x64-setup.exe -Algorithm SHA256
 ```
 
 ## Reporting a Vulnerability

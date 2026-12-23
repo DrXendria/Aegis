@@ -28,7 +28,10 @@
 
   <br />
 
-  <img src="website/public/og-image.png" alt="Aegis Vault Önizleme" width="760" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="website/public/paper-tr-dark.png">
+    <img src="website/public/paper-tr-light.png" alt="Aegis Vault Önizleme" width="760" />
+  </picture>
 </div>
 
 ---
@@ -77,18 +80,18 @@ scoop install aegis-vault
 winget install DrXendria.Aegis
 ```
 
-### Doğrudan İndirme (`v0.5.0`)
+### Doğrudan İndirme (`v0.6.0`)
 
 | Platform | Paket | İndirme |
 | :--- | :--- | :--- |
-| Windows (x64) | NSIS Kurulum (`.exe`) | [Aegis_0.5.0_x64-setup.exe](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_x64-setup.exe) |
-| Windows (x64) | MSI Paketi (`.msi`) | [Aegis_0.5.0_x64_en-US.msi](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_x64_en-US.msi) |
-| macOS (Apple Silicon) | Disk Kalıbı (`.dmg`) | [Aegis_0.5.0_aarch64.dmg](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_aarch64.dmg) |
-| Linux (Evrensel) | Taşınabilir (`.AppImage`) | [Aegis_0.5.0_amd64.AppImage](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_amd64.AppImage) |
-| Linux (Debian / Ubuntu / Mint) | Debian Paketi (`.deb`) | [Aegis_0.5.0_amd64.deb](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_amd64.deb) |
-| Linux (Fedora / RHEL / openSUSE) | RPM Paketi (`.rpm`) | [Aegis-0.5.0-1.x86_64.rpm](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis-0.5.0-1.x86_64.rpm) |
+| Windows (x64) | NSIS Kurulum (`.exe`) | [Aegis_0.6.0_x64-setup.exe](https://github.com/DrXendria/Aegis/releases/download/v0.6.0/Aegis_0.6.0_x64-setup.exe) |
+| Windows (x64) | MSI Paketi (`.msi`) | [Aegis_0.6.0_x64_en-US.msi](https://github.com/DrXendria/Aegis/releases/download/v0.6.0/Aegis_0.6.0_x64_en-US.msi) |
+| macOS (Apple Silicon) | Disk Kalıbı (`.dmg`) | [macOS paketleri](https://github.com/DrXendria/Aegis/releases) |
+| Linux (Evrensel) | Taşınabilir (`.AppImage`) | [Aegis_0.6.0_amd64.AppImage](https://github.com/DrXendria/Aegis/releases/download/v0.6.0/Aegis_0.6.0_amd64.AppImage) |
+| Linux (Debian / Ubuntu / Mint) | Debian Paketi (`.deb`) | [Aegis_0.6.0_amd64.deb](https://github.com/DrXendria/Aegis/releases/download/v0.6.0/Aegis_0.6.0_amd64.deb) |
+| Linux (Fedora / RHEL / openSUSE) | RPM Paketi (`.rpm`) | [Aegis-0.6.0-1.x86_64.rpm](https://github.com/DrXendria/Aegis/releases/download/v0.6.0/Aegis-0.6.0-1.x86_64.rpm) |
 | Tarayıcı Eklentisi (Firefox) | Mozilla Add-ons (Resmi Mağaza) | [Firefox için İndir](https://addons.mozilla.org/addon/aegis-vault/) |
-| Tarayıcı Eklentisi (Opera GX / Chrome / Brave / Edge) | Manifest V3 (`.zip`) | [Aegis_v0.3.5_browser-extension.zip](https://github.com/DrXendria/Aegis/releases/download/ext-v0.3.5/Aegis_v0.3.5_browser-extension.zip) |
+| Tarayıcı Eklentisi (Opera GX / Chrome / Brave / Edge) | Manifest V3 (`.zip`) | [Aegis_v0.4.0_browser-extension.zip](https://github.com/DrXendria/Aegis/releases/download/ext-v0.4.0/Aegis_v0.4.0_browser-extension.zip) |
 
 > [!NOTE]
 > **İlk kurulum notu:** macOS'te `Aegis.app` üzerine sağ tıklayıp **Aç** deyin (veya `xattr -cr /Applications/Aegis.app` çalıştırın). Windows'ta SmartScreen uyarısı çıkarsa **Ek bilgi → Yine de çalıştır** seçeneğine tıklayın.
@@ -104,7 +107,7 @@ sequenceDiagram
     autonumber
     actor Kullanici as Kullanıcı
     participant App as Aegis Masaüstü
-    participant Crypto as Web Crypto (PBKDF2 + AES-GCM)
+    participant Crypto as Rust (PBKDF2 + AES-GCM)
     participant Disk as Yerel Disk (.aegis / .bak)
 
     Kullanici->>App: 1. Katman - Yerel Hesap Bilgileri
@@ -134,12 +137,14 @@ sequenceDiagram
 3. **Anında Anahtar Doğrulaması:** Şifreli `keyCheck` bloğu yanlış Ana Şifre girildiğinde kasayı açmadan anında reddeder.
 4. **Atomik Kayıt ve Kurtarma:** Her değişiklikte önceki sağlam kasa `.bak` olarak kopyalanır, yeni veri `.tmp` dosyasına yazılıp atomik şekilde değiştirilir.
 5. **Otomatik 14 Günlük Yedek:** Her iki haftada bir (ve istenilen anda) `Documents/Aegis-Backups/` klasörüne şifreli yedek kaydedilir.
-6. **Pano Temizliği:** Kopyalanan şifreler 30 saniye sonra panodan otomatik olarak silinir.
+6. **Pano Temizliği:** Pano okuma izni varsa uygulama 30 saniye sonra değişmemiş kopyayı temizlemeyi dener.
 
 ---
 
 ## Özellikler
 
+- **Kâğıt arayüzü:** Açık, koyu veya sistem temasını seçin. Kategorileri ve favorileri birlikte filtreleyin. Masaüstü penceresini kapatırken işlemi iptal edebilirsiniz.
+- **Eşleştirme:** Ayarlar → Tarayıcı eklentisi bölümündeki anahtarı eklentiye girin. Son yetkili kopyadan sonra çevrimdışı erişim en fazla 15 dakika sürer. Kilit yanıtı bu erişimi sonlandırır.
 - **Tasarım Gereği Çevrimdışı:** Bulut sunucusu, API anahtarı veya ele geçirilecek hesap yok. Çoklu cihaz senkronu isterseniz şifreli `.aegis` dosyanızı Syncthing, Nextcloud veya USB ile kendiniz taşıyabilirsiniz.
 - **Tarayıcı Eklentisi (Opera GX / Chrome / Brave / Edge / Firefox):** Eşleştirme anahtarlı yerel `127.0.0.1` köprüsü üzerinden %100 çevrimdışı Otomatik Doldurma (Autofill) ve Otomatik Kaydetme (Auto-Save).
 - **Tam Hesap & Kasa Yönetimi:** E-posta değiştirme, 1. katman hesap şifresi değiştirme, 2. katman Ana Şifre değiştirme (atomik yeniden şifreleme ile) ve yerel hesabı/kasayı kalıcı silme.
@@ -170,12 +175,12 @@ sequenceDiagram
 
 Herhangi bir `.env` dosyası veya harici sunucu gerekmez.
 
-**Gereksinimler:** Node.js 18+, Rust & Cargo, Git.
+**Gereksinimler:** Node.js 24, Rust & Cargo, Git.
 
 ```bash
 git clone https://github.com/DrXendria/Aegis.git
 cd Aegis
-npm install
+npm ci
 
 # Geliştirme modu
 npm run tauri dev

@@ -28,7 +28,10 @@
 
   <br />
 
-  <img src="website/public/og-image.png" alt="Aegis Vault Preview" width="760" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="website/public/paper-en-dark.png">
+    <img src="website/public/paper-en-light.png" alt="Aegis Vault Preview" width="760" />
+  </picture>
 </div>
 
 ---
@@ -77,18 +80,18 @@ scoop install aegis-vault
 winget install DrXendria.Aegis
 ```
 
-### Direct Downloads (`v0.5.0`)
+### Direct Downloads (`v0.6.0`)
 
 | Platform | Package | Download |
 | :--- | :--- | :--- |
-| Windows (x64) | NSIS Installer (`.exe`) | [Aegis_0.5.0_x64-setup.exe](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_x64-setup.exe) |
-| Windows (x64) | MSI Package (`.msi`) | [Aegis_0.5.0_x64_en-US.msi](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_x64_en-US.msi) |
-| macOS (Apple Silicon) | Disk Image (`.dmg`) | [Aegis_0.5.0_aarch64.dmg](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_aarch64.dmg) |
-| Linux (Universal) | Portable (`.AppImage`) | [Aegis_0.5.0_amd64.AppImage](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_amd64.AppImage) |
-| Linux (Debian / Ubuntu / Mint) | Debian Package (`.deb`) | [Aegis_0.5.0_amd64.deb](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis_0.5.0_amd64.deb) |
-| Linux (Fedora / RHEL / openSUSE) | RPM Package (`.rpm`) | [Aegis-0.5.0-1.x86_64.rpm](https://github.com/DrXendria/Aegis/releases/download/v0.5.0/Aegis-0.5.0-1.x86_64.rpm) |
+| Windows (x64) | NSIS Installer (`.exe`) | [Aegis_0.6.0_x64-setup.exe](https://github.com/DrXendria/Aegis/releases/download/v0.6.0/Aegis_0.6.0_x64-setup.exe) |
+| Windows (x64) | MSI Package (`.msi`) | [Aegis_0.6.0_x64_en-US.msi](https://github.com/DrXendria/Aegis/releases/download/v0.6.0/Aegis_0.6.0_x64_en-US.msi) |
+| macOS (Apple Silicon) | Disk Image (`.dmg`) | [macOS releases](https://github.com/DrXendria/Aegis/releases) |
+| Linux (Universal) | Portable (`.AppImage`) | [Aegis_0.6.0_amd64.AppImage](https://github.com/DrXendria/Aegis/releases/download/v0.6.0/Aegis_0.6.0_amd64.AppImage) |
+| Linux (Debian / Ubuntu / Mint) | Debian Package (`.deb`) | [Aegis_0.6.0_amd64.deb](https://github.com/DrXendria/Aegis/releases/download/v0.6.0/Aegis_0.6.0_amd64.deb) |
+| Linux (Fedora / RHEL / openSUSE) | RPM Package (`.rpm`) | [Aegis-0.6.0-1.x86_64.rpm](https://github.com/DrXendria/Aegis/releases/download/v0.6.0/Aegis-0.6.0-1.x86_64.rpm) |
 | Browser Extension (Firefox) | Mozilla Add-ons (Official Store) | [Add to Firefox](https://addons.mozilla.org/addon/aegis-vault/) |
-| Browser Extension (Opera GX / Chrome / Brave / Edge) | Manifest V3 (`.zip`) | [Aegis_v0.3.5_browser-extension.zip](https://github.com/DrXendria/Aegis/releases/download/ext-v0.3.5/Aegis_v0.3.5_browser-extension.zip) |
+| Browser Extension (Opera GX / Chrome / Brave / Edge) | Manifest V3 (`.zip`) | [Aegis_v0.4.0_browser-extension.zip](https://github.com/DrXendria/Aegis/releases/download/ext-v0.4.0/Aegis_v0.4.0_browser-extension.zip) |
 
 > [!NOTE]
 > **Unsigned binary notice:** On macOS, right-click `Aegis.app` → **Open** (or run `xattr -cr /Applications/Aegis.app`). On Windows, click **More info → Run anyway** if SmartScreen prompts on first launch.
@@ -104,7 +107,7 @@ sequenceDiagram
     autonumber
     actor User
     participant App as Aegis Desktop
-    participant Crypto as Web Crypto (PBKDF2 + AES-GCM)
+    participant Crypto as Rust (PBKDF2 + AES-GCM)
     participant Disk as Local Storage (.aegis / .bak)
 
     User->>App: Layer 1 - Local Account Credentials
@@ -134,12 +137,14 @@ sequenceDiagram
 3. **Sentinel Verification:** An encrypted `keyCheck` block validates the Master Password immediately at unlock.
 4. **Atomic Persistence & Recovery:** Every mutation copies the last known-good vault to `.bak`, writes the updated payload to `.tmp`, and atomically renames it into place.
 5. **Scheduled Encrypted Backups:** Every 14 days (and on-demand), Aegis writes an encrypted snapshot to `Documents/Aegis-Backups/`.
-6. **Clipboard Hygiene:** Copied secrets are automatically cleared from the system clipboard after 30 seconds.
+6. **Clipboard Hygiene:** After 30 seconds, Aegis tries to clear an unchanged copy if clipboard read access is available.
 
 ---
 
 ## Features
 
+- **Paper interface:** Choose light, dark or system mode. Filter favorites by category and cancel a desktop window close request.
+- **Pairing:** Enter the token from Settings → Browser extension in the extension. Offline access lasts up to 15 minutes from the last authorized snapshot and ends on a lock response.
 - **Offline by Design:** Zero cloud servers, zero API keys, zero accounts to breach. Sync across devices on your own terms via Syncthing, Nextcloud, USB, or encrypted backups.
 - **Browser Extension (Opera GX / Chrome / Brave / Edge / Firefox):** 100% local Autofill and Auto-Save via a pairing-token authenticated `127.0.0.1` bridge. See the [local cache limits](SECURITY.md).
 - **Full Local Account Management:** Change email, Layer-1 account password, Layer-2 Master Password (with atomic vault re-encryption), or permanently delete your local profile and vault.
@@ -147,7 +152,7 @@ sequenceDiagram
 - **Built-in 2FA / TOTP Authenticator:** Generate 6-digit RFC 6238 TOTP codes 100% offline inside any login entry (supports Base32 secrets and `otpauth://` URIs) with live countdown and 30s clipboard auto-clear.
 - **Vault Security Health & Auto-Lock:** 100% local audit for weak, reused, and 90+ day aged passwords, plus configurable inactivity auto-lock and an offline 120-bit Recovery Key with printable Emergency Kit.
 - **Cards, Notes & Subscriptions:** Masked payment cards, encrypted notes, and recurring subscription tracking across 32 offline currencies with language-prioritized currency ordering and exact per-currency totals.
-- **37 Languages:** Complete native localization with persistent language selection and RTL support.
+- **37 Languages:** Desktop and extension localization with persistent language selection and RTL support.
 
 ---
 
@@ -170,12 +175,12 @@ sequenceDiagram
 
 No `.env` files or external services are required.
 
-**Prerequisites:** Node.js 18+, Rust & Cargo, Git.
+**Prerequisites:** Node.js 24, Rust & Cargo, Git.
 
 ```bash
 git clone https://github.com/DrXendria/Aegis.git
 cd Aegis
-npm install
+npm ci
 
 # Development mode
 npm run tauri dev
