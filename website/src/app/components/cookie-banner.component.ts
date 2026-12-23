@@ -36,10 +36,10 @@ import { getCookieCopy } from './cookie-banner.data';
       bottom: 20px;
       z-index: 60;
       width: min(420px, calc(100vw - 32px));
-      padding: 18px 20px;
+      padding: 14px 16px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 9px;
       background: var(--surface);
       border: 1px solid var(--border-strong);
       box-shadow: var(--preview-shadow);
@@ -53,7 +53,7 @@ import { getCookieCopy } from './cookie-banner.data';
     .cookie-text {
       margin: 0;
       font-size: 13px;
-      line-height: 1.55;
+      line-height: 1.4;
       color: var(--text-muted);
     }
     .cookie-link {
@@ -68,7 +68,7 @@ import { getCookieCopy } from './cookie-banner.data';
       gap: 8px;
     }
     .cookie-btn {
-      padding: 8px 14px;
+      padding: 7px 13px;
       font-size: 13px;
     }
     @media (max-width: 640px) {
@@ -77,6 +77,14 @@ import { getCookieCopy } from './cookie-banner.data';
         left: 16px;
         bottom: 16px;
         width: auto;
+        max-height: 44dvh;
+        overflow: auto;
+        padding: 12px;
+      }
+      .cookie-title {display:none}
+      .cookie-text {font-size:12px}
+      .cookie-actions {flex-wrap:wrap}
+      .cookie-btn {flex:1; min-height:36px;
       }
     }
   `,

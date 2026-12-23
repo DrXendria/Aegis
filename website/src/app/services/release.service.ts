@@ -14,7 +14,7 @@ export class ReleaseService {
   private readonly platformId = inject(PLATFORM_ID);
 
   readonly release = signal<ReleaseInfo>(DEFAULT_RELEASE);
-  readonly detectedOs = signal<OsPlatform>('windows');
+  readonly detectedOs = signal<OsPlatform | null>(null);
   private loaded = false;
 
   constructor() {
@@ -39,14 +39,18 @@ export class ReleaseService {
   }
 
   primaryAssetFor(os: OsPlatform): ReleaseAsset {
-    const assets = this.release().assets;
-    return assets.find(a => a.platform === os) ?? DEFAULT_RELEASE.assets.find(a => a.platform === os)!;
+    const assets = this.release().assets.filter(asset => asset.platform === os);
+    const preferred = { windows: '.exe', linux: '.AppImage', macos: '.dmg' }[os];
+    return assets.find(asset => asset.format === preferred)
+      ?? assets[0]
+      ?? DEFAULT_RELEASE.assets.find(asset => asset.platform === os)!;
   }
 
-  private detectBrowserOs(): OsPlatform {
+  private detectBrowserOs(): OsPlatform | null {
     const ua = navigator.userAgent.toLowerCase();
+    if (/android|iphone|ipad|ipod|cros/.test(ua) || (navigator.maxTouchPoints > 1 && ua.includes('macintosh'))) return null;
     if (ua.includes('mac os') || ua.includes('macintosh')) return 'macos';
-    if (ua.includes('linux') && !ua.includes('android')) return 'linux';
-    return 'windows';
+    if (ua.includes('linux')) return 'linux';
+    return ua.includes('windows') ? 'windows' : null;
   }
 }

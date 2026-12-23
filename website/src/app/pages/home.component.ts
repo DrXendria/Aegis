@@ -33,16 +33,20 @@ import { getPkgInstallCopy } from './pkg-install.data';
           </p>
 
           <div class="hero-actions">
-            <a [href]="primaryAsset().url" (click)="onDownload(primaryAsset())" class="btn btn-primary hero-primary-btn">
+            @if (primaryAsset(); as asset) {
+            <a [href]="asset.url" (click)="onDownload(asset)" class="btn btn-primary hero-primary-btn">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                 <polyline points="7 10 12 15 17 10"/>
                 <line x1="12" y1="15" x2="12" y2="3"/>
               </svg>
               <span>{{ i18n.t().download_for }} {{ osLabel() }}</span>
-              <span class="format-pill">{{ primaryAsset().format }}</span>
+              <span class="format-pill">{{ asset.format }}</span>
             </a>
             <a href="#downloads" class="btn">{{ i18n.t().other_platforms }}</a>
+            } @else {
+              <a href="#downloads" class="btn btn-primary hero-primary-btn">{{ i18n.t().nav_download }}</a>
+            }
           </div>
 
           <p class="hero-footnote">
@@ -162,22 +166,23 @@ import { getPkgInstallCopy } from './pkg-install.data';
             <h3>{{ extCopy().title }}</h3>
             <p>{{ extCopy().desc }}</p>
             <span class="ext-browsers">{{ extCopy().browsers }}</span>
+            <div class="ext-actions">
+              <a
+                href="https://addons.mozilla.org/addon/aegis-vault/"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn btn-primary ext-btn"
+                (click)="onExtensionInstall('firefox-amo')"
+              >
+                {{ extCopy().firefoxCta }}
+              </a>
+              <a [href]="extensionZip" class="btn ext-btn" (click)="onExtensionInstall('github-zip')">
+                Chromium · ZIP v{{ extensionVersion }}
+              </a>
+              <span class="ext-store-note">{{ extCopy().storeNote }}</span>
+            </div>
           </div>
-          <div class="ext-actions">
-            <a
-              href="https://addons.mozilla.org/addon/aegis-vault/"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="btn btn-primary ext-btn"
-              (click)="onExtensionInstall('firefox-amo')"
-            >
-              {{ extCopy().firefoxCta }}
-            </a>
-            <a [href]="extensionZip" class="btn ext-btn" (click)="onExtensionInstall('github-zip')">
-              Chromium · ZIP v{{ extensionVersion }}
-            </a>
-            <span class="ext-store-note">{{ extCopy().storeNote }}</span>
-          </div>
+          <img class="ext-preview" [src]="popupPreview()" alt="Aegis · {{ extCopy().title }}" loading="lazy">
         </div>
 
         <details class="install-notes card">
@@ -265,18 +270,17 @@ import { getPkgInstallCopy } from './pkg-install.data';
   `,
   styles: `
     .hero {
-      padding: 76px 0 80px 0;
+      padding: clamp(54px, 6vw, 96px) 0;
     }
     .hero-grid {
       display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
+      grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
       gap: 48px;
       align-items: center;
     }
     .hero-title {
-      font-size: clamp(32px, 4.6vw, 48px);
-      font-weight: 600;
-      line-height: 1.1;
+      font: 400 clamp(40px, 4.7vw, 70px)/1.03 var(--serif);
+      text-wrap: balance;
       letter-spacing: -0.03em;
       margin: 16px 0 18px 0;
       color: var(--text);
@@ -299,7 +303,7 @@ import { getPkgInstallCopy } from './pkg-install.data';
       font-size: 15px;
     }
     .format-pill {
-      background: rgba(11, 13, 16, 0.12);
+      background: color-mix(in srgb, currentColor 12%, transparent);
       padding: 2px 7px;
       border-radius: 5px;
       font-size: 12px;
@@ -313,6 +317,8 @@ import { getPkgInstallCopy } from './pkg-install.data';
 
     /* Desktop window preview */
     .vault-preview {
+      display:block;
+      cursor:zoom-in;
       overflow: hidden;
       box-shadow: var(--preview-shadow);
     }
@@ -409,8 +415,7 @@ import { getPkgInstallCopy } from './pkg-install.data';
     }
     .feature-item h3 {
       margin: 0 0 8px 0;
-      font-size: 16px;
-      font-weight: 600;
+      font: 400 25px/1.2 var(--serif);
     }
     .feature-item p {
       margin: 0;
@@ -459,6 +464,15 @@ import { getPkgInstallCopy } from './pkg-install.data';
       line-height: 1.65;
     }
 
+    .hero-grid > *, .platform-grid > *, .feature-grid > *, .faq-layout > * { min-width:0 }
+    .platform-head { flex-wrap:wrap; gap:8px }
+    @media(max-width: 560px) {
+      .hero-actions {gap:8px}
+      .hero-actions .btn {flex:1 1 auto}
+      .hero-desc {font-size:16px; line-height:1.5; margin-bottom:20px}
+      .hero-grid {gap:28px}
+      .hero-title {margin:12px 0 16px}
+    }
     @media (max-width: 900px) {
       .hero-grid,
       .platform-grid,
@@ -467,7 +481,7 @@ import { getPkgInstallCopy } from './pkg-install.data';
         grid-template-columns: 1fr;
       }
       .hero {
-        padding: 48px 0 56px 0;
+        padding: 36px 0 44px;
       }
     }
   `,
@@ -480,6 +494,7 @@ export class HomeComponent implements OnInit {
 
   private readonly theme = inject(ThemeService);
   readonly preview = computed(() => '/paper-' + (this.i18n.lang() === 'tr' ? 'tr' : 'en') + '-' + this.theme.theme() + '.png');
+  readonly popupPreview = computed(() => '/popup-' + (this.i18n.lang() === 'tr' ? 'tr' : 'en') + '-' + this.theme.theme() + '.png');
   readonly extensionZip = extensionZip;
   readonly extensionVersion = extensionVersion;
   readonly release = this.releaseService.release;
@@ -545,9 +560,10 @@ export class HomeComponent implements OnInit {
     this.analytics.trackDownload('browser-extension', store, 'aegis-vault-extension');
   }
 
-  readonly primaryAsset = computed(() =>
-    this.releaseService.primaryAssetFor(this.detectedOs()),
-  );
+  readonly primaryAsset = computed(() => {
+    const os = this.detectedOs();
+    return os ? this.releaseService.primaryAssetFor(os) : null;
+  });
 
   readonly osLabel = computed(() => {
     const os = this.detectedOs();
