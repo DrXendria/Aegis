@@ -179,6 +179,9 @@ import { getPkgInstallCopy } from './pkg-install.data';
               <a [href]="extensionZip" class="btn ext-btn" (click)="onExtensionInstall('github-zip')">
                 Chromium · ZIP v{{ extensionVersion }}
               </a>
+              <a routerLink="/guides/browser-extension-autofill" class="btn ext-btn">
+                {{ i18n.t().nav_guides }} &rarr;
+              </a>
               <span class="ext-store-note">{{ extCopy().storeNote }}</span>
             </div>
           </div>

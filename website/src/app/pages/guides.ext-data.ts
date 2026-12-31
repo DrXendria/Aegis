@@ -7,8 +7,10 @@ const EN_EXT_GUIDE: SecurityGuide = {
   summary: 'How Aegis fills logins, saves payment cards, detects subscriptions, and keeps working even when the desktop app is closed.',
   readTime: '3 min read',
   paragraphs: [
-    'The Aegis Vault browser extension works on Opera GX, Chrome, Brave, Edge, and Firefox without touching any cloud server. After one-time pairing via your local token in Settings → Browser extension, it communicates strictly over 127.0.0.1.',
-    'When you open a login or checkout page, Aegis suggests matching accounts or saved credit cards right beneath the input field. Submitting a new login, payment card, or subscription checkout (such as Netflix, Spotify, or Amazon) prompts you to save it directly into your encrypted vault—even across 2FA redirects.',
+    'Step 1 — Install & Unlock Aegis Desktop: Download Aegis Vault for Windows, macOS, or Linux from the Downloads section, create or unlock your local vault, and keep Aegis open during one-time pairing.',
+    'Step 2 — Copy Your Local Pairing Token: Open Settings → Browser extension inside Aegis Desktop and copy your 32-character local pairing token. This token never leaves your computer and authenticates 127.0.0.1:41937.',
+    'Step 3 — Install the Extension: On Firefox, Zen, LibreWolf, or Floorp, install directly from Mozilla Add-ons. On Chrome, Brave, Opera GX, or Edge (while Chrome Web Store & Opera Add-ons review is pending), download the Chromium ZIP, unzip it, open chrome://extensions, enable Developer Mode, and click "Load unpacked".',
+    'Step 4 — Pair & Autofill: Click the Aegis Vault icon in your browser toolbar, paste the 32-character token, and click Pair. Saved logins and payment cards now appear beneath form fields with one click (or press Ctrl+Shift+L / Cmd+Shift+L). Submitting a new login, changed password, card, or subscription prompts to save locally—even across 2FA redirects.',
     offlineAccess.en,
   ],
 };
@@ -21,8 +23,10 @@ export const EXTENSION_GUIDE_BY_LANG: Record<string, SecurityGuide> = {
     summary: 'Aegis eklentisinin şifreleri, kartları ve abonelikleri bulutsuz nasıl yönettiği ve masaüstü kapalıyken nasıl çalıştığı.',
     readTime: '3 dk okuma',
     paragraphs: [
-      'Aegis Vault tarayıcı eklentisi Opera GX, Chrome, Brave, Edge ve Firefox üzerinde hiçbir bulut sunucusuna bağlanmadan çalışır. Ayarlar → Tarayıcı eklentisi bölümündeki yerel eşleştirme anahtarıyla bir kez bağlandıktan sonra sadece 127.0.0.1 üzerinden haberleşir.',
-      'Bir giriş veya ödeme sayfası açtığında Aegis, eşleşen hesaplarını ya da kayıtlı kredi kartlarını doğrudan kutucuğun altında önerir. Yeni bir hesap, kart veya abonelik ödemesi (Netflix, Spotify, Amazon gibi) yaptığında 2FA yönlendirmelerinde bile kaybolmadan kasana kaydetmeni sorar.',
+      'Adım 1 — Aegis Masaüstünü Kur ve Kilidi Aç: İndir bölümünden Windows, macOS veya Linux için Aegis Vault masaüstü uygulamasını kur, yerel kasanı aç ve tek seferlik eşleştirme süresince açık tut.',
+      'Adım 2 — Yerel Eşleştirme Anahtarını Kopyala: Aegis Masaüstü içinde Ayarlar → Tarayıcı eklentisi bölümüne girip 32 karakterlik yerel eşleştirme anahtarını (token) kopyala. Bu anahtar asla internete çıkmaz, yalnızca 127.0.0.1:41937 bağlantısını doğrular.',
+      'Adım 3 — Tarayıcı Eklentisini Kur: Firefox, Zen, LibreWolf veya Floorp üzerinde doğrudan Mozilla Add-ons mağazasından tek tıkla kur. Chrome, Brave, Opera GX veya Edge için (Chrome Web Store ve Opera Add-ons incelemesi tamamlanana kadar) Chromium ZIP dosyasını indirip klasöre çıkar, chrome://extensions sayfasında Geliştirici Modu\'nu aç ve "Paketlenmemiş öğe yükle" ile klasörü seç.',
+      'Adım 4 — Eşleştir ve Kullan: Tarayıcı araç çubuğundaki Aegis Vault ikonuna tıkla, 32 karakterlik anahtarı yapıştır ve Eşleştir de. Artık giriş ve ödeme formlarında kayıtlı şifrelerin/kartların tek tıkla görünür (veya Ctrl+Shift+L / Cmd+Shift+L ile anında doldurabilirsin). Yeni giriş, güncellenmiş şifre, kart veya abonelik kaydetme önerileri 2FA yönlendirmelerinde bile kaybolmaz.',
       offlineAccess.tr,
     ],
   },

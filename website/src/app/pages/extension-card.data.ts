@@ -12,8 +12,8 @@ const EN_EXT: ExtensionCardCopy = {
   title: 'Browser Extension — Autofill & Auto-Save',
   desc: 'Fill saved logins with one click and save new accounts automatically. Connects only to your unlocked Aegis Desktop app on 127.0.0.1—never touches the cloud.',
   firefoxCta: 'Add to Firefox',
-  storeNote: 'Opera, Chrome & Edge stores coming soon',
-  browsers: 'Firefox (Live) • Opera GX • Chrome • Brave • Edge',
+  storeNote: 'Chrome Web Store & Opera Add-ons pending review',
+  browsers: 'Firefox (Live) • Chrome / Brave (Pending) • Opera GX (Pending) • Edge',
 };
 
 export const EXTENSION_CARD_BY_LANG: Record<string, ExtensionCardCopy> = {
@@ -23,8 +23,8 @@ export const EXTENSION_CARD_BY_LANG: Record<string, ExtensionCardCopy> = {
     title: 'Tarayıcı Eklentisi — Otomatik Doldurma & Kaydetme',
     desc: 'Kayıtlı şifrelerini tek tıkla doldur, yeni hesap açtığında otomatik olarak kasana kaydet. Sadece bilgisayarındaki Aegis masaüstü uygulamasıyla yerel olarak haberleşir.',
     firefoxCta: 'Firefox için İndir',
-    storeNote: 'Opera, Chrome ve Edge mağazaları yakında',
-    browsers: 'Firefox (Yayında) • Opera GX • Chrome • Brave • Edge',
+    storeNote: 'Chrome Web Store & Opera Add-ons incelemede',
+    browsers: 'Firefox (Yayında) • Chrome / Brave (İncelemede) • Opera GX (İncelemede) • Edge',
   },
   de: {
     badge: '100 % Lokale Brücke',

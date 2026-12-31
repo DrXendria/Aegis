@@ -471,6 +471,16 @@ if (chrome.alarms?.onAlarm) {
 // Superseded pre-session snapshots must not survive an upgrade. Never remove pending writes here.
 void chrome.storage.local.remove('encryptedOfflineCache').catch(() => {});
 
+if (chrome.runtime?.onInstalled) {
+  chrome.runtime.onInstalled.addListener((details) => {
+    if (details.reason === 'install') {
+      chrome.tabs
+        .create({ url: 'https://aegis-vault-web.onrender.com/guides/browser-extension-autofill' })
+        .catch(() => {});
+    }
+  });
+}
+
 if (chrome.runtime?.onStartup) {
   chrome.runtime.onStartup.addListener(async () => {
     if (await getToken()) {

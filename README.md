@@ -92,8 +92,8 @@ winget install DrXendria.Aegis
 | Linux (Universal) | Portable (`.AppImage`) | [Aegis_0.6.0_amd64.AppImage](https://github.com/DrXendria/Aegis/releases/download/v0.6.0/Aegis_0.6.0_amd64.AppImage) |
 | Linux (Debian / Ubuntu / Mint) | Debian Package (`.deb`) | [Aegis_0.6.0_amd64.deb](https://github.com/DrXendria/Aegis/releases/download/v0.6.0/Aegis_0.6.0_amd64.deb) |
 | Linux (Fedora / RHEL / openSUSE) | RPM Package (`.rpm`) | [Aegis-0.6.0-1.x86_64.rpm](https://github.com/DrXendria/Aegis/releases/download/v0.6.0/Aegis-0.6.0-1.x86_64.rpm) |
-| Browser Extension (Firefox) | Mozilla Add-ons (Official Store) | [Add to Firefox](https://addons.mozilla.org/addon/aegis-vault/) |
-| Browser Extension (Opera GX / Chrome / Brave / Edge) | Manifest V3 (`.zip`) | [Aegis_v0.4.0_browser-extension.zip](https://github.com/DrXendria/Aegis/releases/download/ext-v0.4.0/Aegis_v0.4.0_browser-extension.zip) |
+| Browser Extension (Firefox / Zen) | Mozilla Add-ons (Official Store) | [Add to Firefox](https://addons.mozilla.org/addon/aegis-vault/) |
+| Browser Extension (Chrome / Brave / Edge / Opera) | Chrome Web Store & Opera Add-ons *(Pending Review)* — Manual ZIP | [Aegis_v0.4.0_browser-extension.zip](https://github.com/DrXendria/Aegis/releases/download/ext-v0.4.0/Aegis_v0.4.0_browser-extension.zip) |
 
 > [!NOTE]
 > **Unsigned binary notice:** On macOS, right-click `Aegis.app` → **Open** (or run `xattr -cr /Applications/Aegis.app`). On Windows, click **More info → Run anyway** if SmartScreen prompts on first launch.
