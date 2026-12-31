@@ -1,5 +1,12 @@
 import { offlineAccess } from './offline-access';
 import type { SecurityGuide } from './guides.data-a';
+import { EXT_STEPS_A } from './guides.ext-steps-a';
+import { EXT_STEPS_B } from './guides.ext-steps-b';
+
+const ALL_EXT_STEPS: Record<string, [string, string, string, string]> = {
+  ...EXT_STEPS_A,
+  ...EXT_STEPS_B,
+};
 
 const EN_EXT_GUIDE: SecurityGuide = {
   slug: 'browser-extension-autofill',
@@ -418,5 +425,11 @@ export const EXTENSION_GUIDE_BY_LANG: Record<string, SecurityGuide> = {
 };
 
 export function getExtensionGuide(lang: string): SecurityGuide {
-  return EXTENSION_GUIDE_BY_LANG[lang] ?? EN_EXT_GUIDE;
+  const base = EXTENSION_GUIDE_BY_LANG[lang] ?? EN_EXT_GUIDE;
+  const steps = ALL_EXT_STEPS[lang];
+  if (steps) {
+    const offlineNote = offlineAccess[lang as keyof typeof offlineAccess] ?? offlineAccess.en;
+    return { ...base, paragraphs: [...steps, offlineNote] };
+  }
+  return base;
 }
