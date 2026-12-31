@@ -40,6 +40,8 @@
 
 Aegis Vault, açık kaynaklı ve tamamen çevrimdışı çalışan bir masaüstü şifre yöneticisidir. **Bulut veritabanı, abonelik, telemetri veya internet bağımlılığı yoktur.** Şifreler, kredi kartları, abonelikler ve güvenli notlar diskte `AES-256-GCM` ve `PBKDF2-SHA256` (600.000 tur) ile şifrelenir; çökme korumalı atomik kayıt ve 14 günlük otomatik şifreli yedekleme ile korunur.
 
+[Ürün gizlilik politikası](PRIVACY.md)
+
 ---
 
 ## Kurulum

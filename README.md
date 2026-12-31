@@ -40,6 +40,8 @@
 
 Aegis Vault is an open-source, strictly offline desktop password manager. It operates with **no cloud database, no subscription, no telemetry, and no network dependency**. Logins, payment cards, subscriptions, and secure notes are encrypted locally on disk using `AES-256-GCM` and `PBKDF2-SHA256` (600,000 iterations), backed by crash-safe atomic saves and automatic 14-day encrypted disk backups.
 
+[Product privacy policy](PRIVACY.md)
+
 ---
 
 ## Installation
