@@ -56,8 +56,12 @@ jobs:
       - run: npm ci
       - run: node scripts/extension-i18n.mjs --check
       - run: npm run build
-      - uses: browser-actions/setup-firefox@v1
-      - uses: browser-actions/setup-geckodriver@latest
+      - name: Verify Firefox and GeckoDriver bundled with ubuntu-24.04
+        run: |
+          firefox --version
+          driver="$(command -v geckodriver || echo "${GECKOWEBDRIVER:?}/geckodriver")"
+          "$driver" --version
+          echo "GECKODRIVER=$driver" >> "$GITHUB_ENV"
       - run: cargo build --locked --manifest-path native-host/Cargo.toml
       - run: |
           npm install --prefix "$RUNNER_TEMP/browser" --no-save playwright@1.66.1
