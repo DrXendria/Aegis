@@ -77,7 +77,7 @@ scoop bucket add drxendria https://github.com/DrXendria/scoop-bucket
 scoop install aegis-vault
 ```
 
-**Windows (Winget — [PR #489590](https://github.com/microsoft/winget-pkgs/pull/489590) onay sürecinde)**
+**Windows (WinGet)**
 ```powershell
 winget install DrXendria.Aegis
 ```

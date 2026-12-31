@@ -531,7 +531,7 @@ export class HomeComponent implements OnInit {
     },
     {
       id: 'winget',
-      label: 'Windows (Winget · Pending)',
+      label: 'Windows (WinGet)',
       cmd: 'winget install DrXendria.Aegis',
     },
   ] as const;
